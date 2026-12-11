@@ -26,10 +26,21 @@ against a hard-coded allowlist (`ALLOWED` in `scripts/fetch_meta.py`). Any other
    On a free GitHub plan the repo has to be public for Pages; on GitHub Pro it can stay private
    (the site itself is still open to anyone with the link).
 
-### Optional password
+### Login
 
-Add a second secret `DASH_PASSWORD`. From the next run, `data.json` is encrypted (AES-GCM) and the page
-asks for that password before showing anything. Thumbnails in `img/` are not encrypted.
+The site opens on a sign-in page. The numbers in `data.json` are encrypted (AES-GCM, key derived with
+PBKDF2 from `username:password`), so they can only be read with the right login. The username is not
+case-sensitive; the password is.
+
+The login comes from two repository secrets: `DASH_USER` and `DASH_PASSWORD`.
+
+**To change the password:** Settings → Secrets and variables → Actions → edit `DASH_PASSWORD`, then
+Actions → *Refresh Meta Ads data* → Run workflow. The old password stops working once that run finishes.
+People who ticked “Keep me signed in” are signed out automatically and must use the new one.
+
+This is encryption in the browser, not a server login: there is one shared login, no accounts,
+no lockout, and no password-reset email. Ad thumbnails in `img/` and the account list in
+`accounts.json` are not encrypted.
 
 ## Settings
 

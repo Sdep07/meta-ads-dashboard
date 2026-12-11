@@ -66,7 +66,11 @@
   const msg = document.getElementById('z-loading');
   const one = (src) => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src + '?v=pg1'; s.onload = ok; s.onerror = () => bad(new Error(src)); document.body.append(s); });
   fetch('data.json').then((r) => { if (!r.ok) throw new Error('data ' + r.status); return r.json(); }).then(async (snap) => {
-    if (snap.enc) snap = await unlock(snap);
+    if (snap.enc) {
+      snap = await unlock(snap);
+      const out = document.createElement('button'); out.type = 'button'; out.className = 'z-dl'; out.textContent = 'Sign out'; out.onclick = () => marsSignOut();
+      const top = document.querySelector('.z-dlwrap'); if (top) top.append(out);
+    }
     const sel = document.getElementById('z-acct');
     (snap.meta.groups || []).forEach((g) => {
       const og = document.createElement('optgroup'); og.label = g.label;

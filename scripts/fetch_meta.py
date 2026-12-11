@@ -11,7 +11,8 @@ Env:
   DAYS                optional, days of daily history to keep (default 45)
   BK_DAYS             optional, days for the age / placement / region tables (default 14)
   ONLY                optional, comma-separated account IDs to refresh; others keep their old data
-  DASH_PASSWORD       optional. If set, data.json is encrypted (AES-GCM) and the page asks for it.
+  DASH_USER, DASH_PASSWORD  optional. If DASH_PASSWORD is set, data.json is encrypted (AES-GCM,
+                      key from "user:password") and the page shows a login.
 """
 import base64
 import datetime as dt
@@ -45,6 +46,7 @@ TOKEN = os.environ.get("META_ACCESS_TOKEN", "")
 DAYS = int(os.environ.get("DAYS", "45"))
 BK_DAYS = int(os.environ.get("BK_DAYS", "14"))
 PASSWORD = os.environ.get("DASH_PASSWORD", "")
+USER = os.environ.get("DASH_USER", "").strip().lower()
 ONLY = set(filter(None, os.environ.get("ONLY", "").replace(" ", "").split(",")))
 
 BASE_FIELDS = "spend,impressions,clicks,inline_link_clicks,actions,action_values,video_p25_watched_actions,video_thruplay_watched_actions"
@@ -251,15 +253,25 @@ def snapshot(acct, P, since, asof, bk_since, bk_until):
     return S, bk, thumbs, info.get("currency"), info.get("name")
 
 
+def _key(salt):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=250000).derive(f"{USER}:{PASSWORD}".encode())
+
+
+def decrypt(box):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    d = base64.b64decode
+    return json.loads(AESGCM(_key(d(box["salt"]))).decrypt(d(box["iv"]), d(box["ct"]), None))
+
+
 def encrypt(obj):
     raw = json.dumps(obj, separators=(",", ":"))
     if not PASSWORD:
         return raw
-    from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
     salt, iv = os.urandom(16), os.urandom(12)
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=250000).derive(PASSWORD.encode())
+    key = _key(salt)
     b = lambda x: base64.b64encode(x).decode()
     return json.dumps({"enc": 1, "salt": b(salt), "iv": b(iv), "ct": b(AESGCM(key).encrypt(iv, raw.encode(), None))})
 
@@ -286,8 +298,8 @@ def main():
         try:
             old = json.loads(OUT.read_text())
             if "enc" in old:
-                old = {}
-        except ValueError:
+                old = decrypt(old) if PASSWORD else {}
+        except Exception:
             old = {}
 
     snap = {"meta": {"since": since, "asof": asof, "generated": now.isoformat(timespec="seconds"), "cur": {}, "groups": []},
