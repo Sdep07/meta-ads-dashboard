@@ -18,6 +18,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import sys
 import time
 import urllib.error
@@ -182,9 +183,8 @@ def preset_windows(asof):
     return sorted(out)
 
 
-def snapshot(acct, since, asof, bk_since, bk_until):
+def snapshot(acct, P, since, asof, bk_since, bk_until):
     check_allowed(acct)
-    P = "a" + acct
     S = {}
     info = get(f"act_{acct}", {"fields": "name,currency,timezone_name"})
 
@@ -270,6 +270,8 @@ def main():
     cfg = json.loads((ROOT / "accounts.json").read_text())["accounts"]
     for a in cfg:
         check_allowed(a["id"])  # stop before any call if the list was edited
+        if not re.fullmatch(r"[a-z0-9]+", a.get("slug", "")):
+            sys.exit(f"Bad slug for {a['name']}: use lowercase letters and digits only.")
     for a in ONLY:
         check_allowed(a)
 
@@ -294,7 +296,7 @@ def main():
     for t in old.get("thumbs", []):
         thumbs[t["creative_id"]] = t
     for a in cfg:
-        P = "a" + a["id"]
+        P = a["slug"]
         entry = {"key": P, "name": a["name"], "ok": True}
         if ONLY and a["id"] not in ONLY:
             for k, v in old.items():
@@ -309,7 +311,7 @@ def main():
         else:
             print(f"{a['name']} ({a['id']})", flush=True)
             try:
-                S, bk, th, cur, _ = snapshot(a["id"], since, asof, bk_since, bk_until)
+                S, bk, th, cur, _ = snapshot(a["id"], P, since, asof, bk_since, bk_until)
                 snap.update(S)
                 snap["bk"].update(bk)
                 snap["meta"]["cur"][P] = cur
