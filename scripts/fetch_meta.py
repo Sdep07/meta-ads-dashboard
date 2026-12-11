@@ -279,6 +279,8 @@ def encrypt(obj):
 def main():
     if not TOKEN:
         sys.exit("META_ACCESS_TOKEN is not set.")
+    if not (USER and PASSWORD) and os.environ.get("ALLOW_PUBLIC") != "1":
+        sys.exit("DASH_USER and DASH_PASSWORD secrets are not set, so the numbers would be saved unencrypted. Add them (or set ALLOW_PUBLIC=1 to publish without a login).")
     cfg = json.loads((ROOT / "accounts.json").read_text())["accounts"]
     for a in cfg:
         check_allowed(a["id"])  # stop before any call if the list was edited
