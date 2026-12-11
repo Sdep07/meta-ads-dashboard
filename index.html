@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>MARS – Per4mance Guru Meta Ads</title>
+<link rel="stylesheet" href="style.css?v=pg1">
+</head>
+<body>
+<div class="z-wrap" id="top">
+<header class="z-top" id="header">
+  <div class="z-brand"><span class="z-logostack"><span class="z-logo" aria-hidden="true"><span class="z-orbit"></span></span><span class="z-mark">MARS</span></span><span class="z-lab z-sub">Meta Automate Reports</span><button type="button" class="z-asof" data-draw="asof" aria-expanded="false" aria-label="Show when the numbers were last updated">Updated</button></div>
+  <div class="z-dlwrap"><button type="button" class="z-dl" id="z-dl" aria-label="Download this client report as a PDF" hidden><svg class="z-dl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="z-dl-idle">Download report</span><span class="z-dl-busy" hidden>Preparing PDF…</span></button><a class="z-dl" id="z-dl-link" href="#" target="_blank" rel="noopener" hidden><svg class="z-dl-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Download report</span></a><span class="z-dl-err" data-draw="pdfmsg" hidden></span></div>
+  <div class="z-ctrls" id="controls">
+    <span class="z-lab">Account</span>
+    <select class="dash-select" id="z-acct" aria-label="Account"></select>
+    <div class="z-seg" role="tablist" aria-label="View"><button class="z-tab is-on" role="tab" aria-selected="true" data-view="client" id="tab-client">Client dashboard</button><button class="z-tab" role="tab" aria-selected="false" data-view="marketer" id="tab-marketer">Marketer dashboard</button></div>
+    <select class="dash-select" id="z-preset" aria-label="Date range"><option value="today">Today (so far)</option><option value="yesterday" selected>Yesterday</option><option value="last_7d">Last 7 days</option><option value="last_14d">Last 14 days</option><option value="this_month">This month</option><option value="custom">Custom range…</option></select>
+    <span class="z-custom" hidden><input type="date" id="z-since" aria-label="From date"><span>to</span><input type="date" id="z-until" aria-label="To date"></span>
+    <span class="z-period" data-draw="period">—</span>
+  </div>
+</header>
+<p class="z-loading" id="z-loading">Loading the numbers…</p>
+
+<section class="z-section" data-acct="zayma" data-view="client" id="zayma-client" hidden>
+<p class="z-banner" id="zc-banner">We spent <b data-draw="kv" data-source="kpi" data-field="value" data-where="metric=spend"></b> on Meta ads and made <b data-draw="kv" data-source="kpi" data-field="value" data-where="metric=revenue"></b> in sales from <b data-draw="kv" data-source="kpi" data-field="value" data-where="metric=purchases"></b> orders, a return of <b data-draw="kv" data-source="kpi" data-field="value" data-where="metric=roas"></b> for every ₹1 (<b data-draw="kv" data-source="kpi" data-field="change_pct" data-where="metric=roas"></b> vs the previous period).</p>
+<div class="z-kpis" id="zc-kpis" data-draw="kpis" data-source="kpi" data-items="spend|Amount spent;revenue|Sales from ads;roas|ROAS;purchases|Orders;cpp|Cost per order;aov|Avg order value;link_clicks|Link clicks;impressions|Impressions"></div>
+<div class="z-card z-brief" id="zc-brief"><h3 class="z-ch">Brief <small>What the numbers above say</small></h3><ul class="z-brief-list" data-draw="brief" data-kind="zayma" data-source="kpi camp"></ul></div>
+<div class="z-card" id="zc-budget"><h3 class="z-ch">Current daily budget <small>Active budgets at the last update, not tied to the dates above</small></h3><div class="z-kpis" data-draw="kpis" data-source="z_budget_sum" data-items="bud_total|Total daily budget|all active budgets;bud_cbo|Campaign budgets|CBO;bud_abo|Ad set budgets|ABO;bud_n|Budgets running|active"></div></div>
+<div class="z-row z-row-21"><div class="z-card" id="zc-trend"><h3 class="z-ch">Spend vs sales <small>Bars = spend, line = sales</small></h3><div class="z-chart" data-draw="trend" data-source="daily"></div></div><div class="z-card" id="zc-funnel"><h3 class="z-ch">From ad to order <small>% of the step before</small></h3><div class="z-funnel" data-draw="funnel" data-source="funnel"></div></div></div>
+<div class="z-card" id="zc-camp"><h3 class="z-ch">Campaign results <small>Biggest spend first</small></h3><div class="z-tblwrap"><table class="z-tbl" data-source="camp" data-row-key="id"><thead><tr><th data-field="name">Campaign</th><th data-field="status">Status</th><th class="z-num" data-field="spend">Spend</th><th class="z-num" data-field="purchases">Orders</th><th class="z-num" data-field="revenue">Sales</th><th class="z-num" data-field="roas">ROAS</th><th class="z-num" data-field="cpp">Cost / order</th></tr></thead><tbody data-draw="camp_client"></tbody></table></div></div>
+<div class="z-card" id="zc-creatives"><h3 class="z-ch">🏆 Creative winners <small>Every ad that spent in these dates (top 50 by spend) · most purchases first</small></h3><div class="zc-grid" data-draw="cr_grid" data-source="z_wins"></div></div>
+</section>
+
+
+<section class="z-section" data-acct="zayma" data-view="marketer" id="zayma-marketer" hidden>
+<div class="z-kpis" id="zm-kpis" data-draw="kpis" data-source="kpi" data-items="spend|Amount spent;roas|ROAS;cpp|Cost per purchase;ctr|Link CTR;cpc|CPC (link);cpm|CPM;frequency|Frequency;cvr|Page view → buy"></div>
+<div class="z-card z-brief" id="zm-brief"><h3 class="z-ch">Brief <small>What the numbers above say</small></h3><ul class="z-brief-list" data-draw="brief" data-kind="zayma" data-source="kpi camp"></ul></div>
+<div class="z-card" id="zm-budget"><h3 class="z-ch">Current daily budget <small>Active budgets at the last update, not tied to the dates above</small></h3><div class="z-kpis" data-draw="kpis" data-source="z_budget_sum" data-items="bud_total|Total daily budget|all active budgets;bud_cbo|Campaign budgets|CBO;bud_abo|Ad set budgets|ABO;bud_n|Budgets running|active;bud_life|Lifetime budgets|not in daily total"></div><div class="z-tblwrap"><table class="z-tbl" data-source="z_budget" data-row-key="id"><thead><tr><th data-field="name">Campaign / ad set</th><th data-field="level">Budget on</th><th class="z-num" data-field="daily_budget">Daily budget</th><th class="z-num" data-field="share">Share</th><th class="z-num" data-field="lifetime_budget">Lifetime budget</th></tr></thead><tbody data-draw="z_budget_tbl"></tbody></table></div></div>
+<div class="z-row"><div class="z-card" id="zm-health"><h3 class="z-ch">Health check <span class="z-cnts"><span class="z-cnt z-cnt-bad"><span data-draw="lvl" data-source="alert_levels" data-field="count" data-where="level=bad"></span> act now</span><span class="z-cnt z-cnt-warn"><span data-draw="lvl" data-source="alert_levels" data-field="count" data-where="level=warn"></span> watch</span><span class="z-cnt z-cnt-good"><span data-draw="lvl" data-source="alert_levels" data-field="count" data-where="level=good"></span> good</span></span></h3><ul class="z-alerts" data-draw="alerts" data-source="alerts"></ul></div><div class="z-card" id="zm-eff"><h3 class="z-ch">Efficiency vs previous period</h3><div class="z-tblwrap"><table class="z-tbl"><thead><tr><th>Metric</th><th class="z-num">This period</th><th class="z-num">Previous</th><th class="z-num">Change</th></tr></thead><tbody data-draw="eff" data-source="kpi" data-items="cpm|CPM;cpc|Cost per link click;cpp|Cost per purchase;ctr|Link CTR;frequency|Frequency;reach|Reach;lpv_rate|Click → page load;atc_rate|Page view → add to cart;cvr|Page view → purchase;aov|Avg order value"></tbody></table></div></div></div>
+<div class="z-card" id="zm-camp"><h3 class="z-ch">Campaigns <small>Budget, share and efficiency</small></h3><div class="z-tblwrap"><table class="z-tbl" data-source="camp" data-row-key="id"><thead><tr><th data-field="name">Campaign</th><th data-field="status">Status</th><th class="z-num" data-field="daily_budget">Daily budget</th><th class="z-num" data-field="spend">Spend</th><th class="z-num" data-field="share">Share</th><th class="z-num" data-field="purchases">Purch.</th><th class="z-num" data-field="cpp">CPP</th><th class="z-num" data-field="roas">ROAS</th><th class="z-num" data-field="ctr">Link CTR</th><th class="z-num" data-field="cpm">CPM</th><th class="z-num" data-field="frequency">Freq.</th></tr></thead><tbody data-draw="camp_mkt"></tbody></table></div></div>
+<div class="z-card z-leak" id="zm-leak"><h3 class="z-ch">⚠️ Warning — control leakage <small data-draw="leakwin">Last 7 days</small></h3><p class="z-leak-sum" data-draw="leaksum">Checking…</p><div class="z-tblwrap"><table class="z-tbl" data-source="leak" data-row-key="id"><thead><tr><th data-field="name">Ad</th><th data-field="campaign">Campaign</th><th data-field="problem">Warning</th><th class="z-num" data-field="spend">Spend</th><th class="z-num" data-field="purchases">Purch.</th><th class="z-num" data-field="roas">ROAS</th><th class="z-num" data-field="avg_roas">Account avg</th></tr></thead><tbody data-draw="leak"></tbody></table></div></div>
+<p class="z-banner z-bknote z-bk" data-draw="bkrange">Age, placement and state tables below cover a fixed 14 days.</p>
+<div class="z-row z-bk"><div class="z-card" id="zm-age"><h3 class="z-ch">Spend by age &amp; gender <small>Hover for orders and ROAS</small></h3><div class="z-chart" data-draw="agchart" data-source="ag"></div></div><div class="z-card" id="zm-ag"><h3 class="z-ch">Age &amp; gender</h3><div class="z-tblwrap"><table class="z-tbl" data-source="ag" data-row-key="segment"><thead><tr><th data-field="segment">Segment</th><th class="z-num" data-field="spend">Spend</th><th class="z-num" data-field="share">Share</th><th class="z-num" data-field="purchases">Purch.</th><th class="z-num" data-field="cpp">CPP</th><th class="z-num" data-field="roas">ROAS</th></tr></thead><tbody data-draw="ag"></tbody></table></div></div></div>
+<div class="z-row z-bk"><div class="z-card" id="zm-place"><h3 class="z-ch">Placements</h3><div class="z-tblwrap"><table class="z-tbl" data-source="place" data-row-key="placement"><thead><tr><th data-field="placement">Placement</th><th class="z-num" data-field="spend">Spend</th><th class="z-num" data-field="share">Share</th><th class="z-num" data-field="ctr">Link CTR</th><th class="z-num" data-field="cpm">CPM</th><th class="z-num" data-field="purchases">Purch.</th><th class="z-num" data-field="roas">ROAS</th></tr></thead><tbody data-draw="place"></tbody></table></div></div><div class="z-card" id="zm-geo"><h3 class="z-ch">Top 15 states <small>Meta gives no purchases by state</small></h3><div class="z-tblwrap"><table class="z-tbl" data-source="geo" data-row-key="region"><thead><tr><th data-field="region">State</th><th class="z-num" data-field="spend">Spend</th><th class="z-num" data-field="share">Share</th><th class="z-num" data-field="link_clicks">Clicks</th><th class="z-num" data-field="ctr">Link CTR</th><th class="z-num" data-field="cpc">CPC</th></tr></thead><tbody data-draw="geo"></tbody></table></div></div></div>
+<details class="z-defs" id="zm-defs"><summary>How these are worked out</summary><dl>
+<dt>Previous period</dt><dd>The same number of days just before the selected dates.</dd>
+<dt>ROAS</dt><dd>Purchase value Meta attributes to the ads ÷ spend, at the account’s attribution setting.</dd>
+<dt>Link CTR</dt><dd>Link clicks ÷ impressions.</dd>
+<dt>Reach and frequency</dt><dd>Saved for the preset date ranges only, since they cannot be added up day by day. A custom range shows “—”.</dd>
+<dt>Warning — control leakage</dt><dd>Last 7 full days, active ads only: ads that spent with no purchase, and ads with purchases whose ROAS is below the account’s own ROAS for those 7 days.</dd>
+<dt>Stop / Click / Buy</dt><dd>ThruPlay rate (videos), link CTR and purchases per page view vs the all-ads average; “Yes” at 80% or more. Needs 1,000 impressions (50 page views for Buy).</dd>
+<dt>ROAS colours</dt><dd>Red under 1×, amber 1–3×, green 3× or more.</dd>
+<dt>Health checks</dt><dd>ROAS −20%, CPM +25%, link CTR −20% vs previous; campaign with 5%+ of spend (500+ in account currency) under 1× ROAS; campaign with 10%+ of spend at 1.25× account ROAS (2×+); ad spending 2× the cost per purchase (500+ in account currency) with no sale; under 1% of page views buying; under 10% of carts buying.</dd>
+</dl></details>
+</section>
+<p class="z-note" style="text-align:center;padding:8px 0 16px">Numbers from Meta Ads, saved every morning at 8:45 IST. Read-only copy.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="unlock.js?v=1"></script>
+<script src="shim.js?v=pg1"></script>
+<script>
+{
+  const files = ['data.js', 'draw.js', 'budget.js', 'brief.js', 'creative.js', 'pdf.js', 'leak.js'];
+  const msg = document.getElementById('z-loading');
+  const one = (src) => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src + '?v=pg1'; s.onload = ok; s.onerror = () => bad(new Error(src)); document.body.append(s); });
+  fetch('data.json').then((r) => { if (!r.ok) throw new Error('data ' + r.status); return r.json(); }).then(async (snap) => {
+    if (snap.enc) snap = await unlock(snap);
+    const sel = document.getElementById('z-acct');
+    (snap.meta.groups || []).forEach((g) => {
+      const og = document.createElement('optgroup'); og.label = g.label;
+      g.accounts.forEach((a) => { const o = document.createElement('option'); o.value = a.key; o.textContent = a.name + (a.ok === false ? ' (no data)' : ''); og.append(o); });
+      sel.append(og);
+    });
+    dash.load(snap);
+    for (const f of files) await one(f);
+    msg.remove();
+  }).catch((e) => { msg.textContent = 'The numbers could not load. Please refresh the page.'; console.error(e); });
+}
+</script>
+</body>
+</html>

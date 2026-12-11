@@ -1,0 +1,43 @@
+name: Refresh Meta Ads data
+
+on:
+  schedule:
+    - cron: "15 3 * * *"   # 8:45 AM India time, every day
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Optional: comma-separated account IDs to refresh (blank = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install encryption library (only used when DASH_PASSWORD is set)
+        run: pip install cryptography
+      - name: Pull read-only snapshot from Meta
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
+          ONLY: ${{ github.event.inputs.only }}
+        run: python scripts/fetch_meta.py
+      - name: Save the new numbers
+        run: |
+          git config user.name "dashboard-bot"
+          git config user.email "dashboard-bot@users.noreply.github.com"
+          git add data.json img
+          git diff --cached --quiet || git commit -m "Data refresh $(date -u +%F)"
+          git push
