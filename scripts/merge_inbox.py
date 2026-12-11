@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Runs in the GitHub Action. Opens the sealed files the Claude task pushed to the data-inbox
+branch, merges them into data.json, encrypts data.json again with the dashboard login, and
+publishes the inbox public key + refresh/STATE.json.
+
+Env: DASH_USER, DASH_PASSWORD (required), INBOX_DIR (folder with the sealed files, optional),
+     DAYS (history kept, default 45)
+"""
+import datetime as dt
+import json
+import os
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fetch_meta as fm  # noqa: E402  encrypt/decrypt + ALLOWED
+import inbox_crypto  # noqa: E402
+from task_inbox import M, add, ist_now  # noqa: E402
+
+ROOT = fm.ROOT
+REF = ROOT / "refresh"
+DAYS = int(os.environ.get("DAYS", "45"))
+
+
+def metrics(vals):
+    o = {}
+    for k, v in zip(M, vals):
+        v = float(v or 0)
+        if k == "amount_spent":
+            o[k] = round(v, 2)
+        elif v:
+            o[k] = round(v, 2) if k.endswith("_values") else v
+    return o
+
+
+def money(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v or None
+
+
+def merge_account(snap, d):
+    P = d["slug"]
+    days = set(d["days"])
+    camps = d.get("camps", {})
+    cd = snap.setdefault(P + "_cd", {"attrs": {}, "rows": []})
+    for cid, (name, status, objective, *_b) in camps.items():
+        cd["attrs"][cid] = {"name": name, "effective_status": status, "objective": objective}
+    rows = [r for r in cd["rows"] if r["date_start"] not in days]
+    for date, cid, *vals in d.get("c", []):
+        row = {"date_start": date, "id": cid, **metrics(vals)}
+        b = camps.get(cid, [None] * 5)
+        if money(b[3]):
+            row["daily_budget"] = money(b[3])
+        rows.append(row)
+    cd["rows"] = rows
+    snap[P + "_bc"] = [{"id": cid, "name": c[0], "effective_status": c[1], "daily_budget": money(c[3]), "lifetime_budget": money(c[4])}
+                       for cid, c in camps.items() if c[1] == "ACTIVE" and (money(c[3]) or money(c[4]))]
+    if "adsets" in d:
+        snap[P + "_ba"] = [{"id": a[0], "name": a[1], "campaign_name": a[2], "effective_status": a[3],
+                            "daily_budget": money(a[4]), "lifetime_budget": money(a[5])}
+                           for a in d["adsets"] if money(a[4]) or money(a[5])]
+    ad = snap.setdefault(P + "_ad", {"attrs": {}, "rows": []})
+    for aid, (name, cid, cname, crid, status, created) in d.get("ads", {}).items():
+        ad["attrs"][aid] = {**ad["attrs"].get(aid, {}), "name": name, "campaign_id": cid, "campaign_name": cname,
+                            "creative_id": crid, "effective_status": status, "created_time": created}
+    rows = [r for r in ad["rows"] if r["date_start"] not in days]
+    rows += [{"date_start": date, "id": aid, **metrics(vals)} for date, aid, *vals in d.get("a", [])]
+    ad["rows"] = rows
+    reach = snap.setdefault(P + "_reach", {})
+    for k, v in (d.get("reach") or {}).items():
+        if v and v[0]:
+            reach[k] = [int(v[0]), round(float(v[1] or 0), 6)]
+    bk = d.get("bk") or {}
+    for key, lead, names in (("ag", 2, ("age", "gender")), ("place", 2, ("publisher_platform", "platform_position")), ("geo", 1, ("region",))):
+        if key in bk:
+            snap["bk"][f"{P}_{key}"] = [{**dict(zip(names, r[:lead])), **metrics(r[lead:])} for r in bk[key] if float(r[lead] or 0) > 0]
+    if d.get("currency"):
+        snap["meta"]["cur"][P] = d["currency"]
+
+
+def trim(snap, since):
+    for k, v in snap.items():
+        if isinstance(v, dict) and "rows" in v:
+            v["rows"] = [r for r in v["rows"] if r["date_start"] >= since]
+            used = {r["id"] for r in v["rows"]}
+            v["attrs"] = {i: a for i, a in v["attrs"].items() if i in used}
+        elif k.endswith("_reach") and isinstance(v, dict):
+            for w in [w for w in v if w.split("|")[0] < since]:
+                del v[w]
+
+
+def main():
+    if not (fm.USER and fm.PASSWORD):
+        sys.exit("DASH_USER and DASH_PASSWORD secrets are needed.")
+    priv = inbox_crypto.private_key(fm.USER, fm.PASSWORD)
+    pub = inbox_crypto.public_b64(priv)
+    kid = inbox_crypto.key_id(pub)
+    REF.mkdir(exist_ok=True)
+    (REF / "inbox_key.pub").write_text(pub + "\n")
+    st_path = REF / "STATE.json"
+    st = json.loads(st_path.read_text()) if st_path.exists() else {}
+
+    inbox = pathlib.Path(os.environ.get("INBOX_DIR", "")) if os.environ.get("INBOX_DIR") else None
+    files = sorted(f for f in inbox.glob("*.json") if f.name > st.get("last_inbox", "")) if inbox and inbox.is_dir() else []
+    if not files:
+        print("No new inbox files. Published the inbox key only.")
+        st["kid"] = kid
+        st_path.write_text(json.dumps(st, indent=1) + "\n")
+        return
+
+    cfg = json.loads((ROOT / "accounts.json").read_text())["accounts"]
+    slugs = {a["slug"]: a for a in cfg}
+    snap = {}
+    if fm.OUT.exists():
+        try:
+            old = json.loads(fm.OUT.read_text())
+            snap = fm.decrypt(old) if "enc" in old else old
+        except Exception as e:
+            print(f"Could not open the old data.json ({e}); starting fresh.")
+    if "meta" not in snap:
+        snap = {"meta": {"cur": {}, "groups": []}, "bk": {}, "bk_range": "", "thumbs": [], "pdf": {}, "nopic": []}
+    snap.setdefault("bk", {})
+    snap["meta"].setdefault("cur", {})
+
+    hist = st.get("history", {})
+    for f in files:
+        box = json.loads(f.read_text())
+        if box.get("kid") != kid:
+            print(f"{f.name}: sealed with an old key (password changed?). Skipped.")
+            st["last_inbox"] = f.name
+            continue
+        bundle = inbox_crypto.open_box(box, priv)
+        for d in bundle["accounts"]:
+            a = slugs.get(d.get("slug"))
+            if not a or a["id"] != str(d.get("id")) or a["id"] not in fm.ALLOWED:
+                print(f"{f.name}: skipped account {d.get('id')} (not on the allowlist)")
+                continue
+            merge_account(snap, d)
+            hist[d["slug"]] = max([hist.get(d["slug"], "")] + d["days"])
+            if d.get("bk_range"):
+                st["bk_range"] = snap["bk_range"] = d["bk_range"]
+        st["reach_asof"] = bundle["asof"]
+        st["last_inbox"] = f.name
+        print(f"Merged {f.name}: {len(bundle['accounts'])} accounts")
+
+    now = ist_now()
+    asof = now.date().isoformat()
+    since = add(asof, -(DAYS - 1))
+    trim(snap, since)
+    snap["meta"].update({"since": since, "asof": asof, "generated": now.isoformat(timespec="seconds")})
+    groups = {}
+    for a in cfg:
+        groups.setdefault(a["group"], []).append({"key": a["slug"], "name": a["name"], "ok": a["slug"] + "_cd" in snap})
+    snap["meta"]["groups"] = [{"label": g, "accounts": v} for g, v in groups.items()]
+    fm.OUT.write_text(fm.encrypt(snap))
+    st.update({"asof": asof, "generated": snap["meta"]["generated"], "history": hist, "kid": kid})
+    st_path.write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
+    print(f"Saved data.json ({sum(e['ok'] for v in groups.values() for e in v)} of {len(cfg)} accounts have numbers)")
+
+
+if __name__ == "__main__":
+    main()
