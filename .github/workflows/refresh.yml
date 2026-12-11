@@ -1,8 +1,8 @@
-name: Refresh Meta Ads data
+name: Refresh Meta Ads data (token, manual only)
 
+# Not scheduled any more: the numbers now come from the Claude scheduled task (see refresh/TASK.md)
+# through "Merge Claude refresh". Run this by hand only if you add a META_ACCESS_TOKEN secret.
 on:
-  schedule:
-    - cron: "15 3 * * *"   # 8:45 AM India time, every day
   workflow_dispatch:
     inputs:
       only:

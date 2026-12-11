@@ -1,0 +1,99 @@
+# Instructions for the Claude scheduled task: refresh the MARS dashboard
+
+You run on a schedule with no one watching. Pull Meta Ads numbers **read-only** through the
+Meta Ads connector, seal them, and push the sealed file to the `data-inbox` branch. A GitHub Action
+then merges it into `data.json`, encrypts it with the dashboard login and publishes it.
+
+## Hard rules (never break these)
+
+1. **Only the accounts listed by `plan` below** (they come from `accounts.json` and are checked against
+   the Per4mance Guru allowlist in `scripts/fetch_meta.py`). Never call any Meta tool with any other
+   `ad_account_id`, never call `ads_get_ad_accounts`, and never list other accounts.
+2. **Read-only.** Use only `ads_get_ad_entities` and `ads_get_field_context`. Never create, update,
+   pause, activate, duplicate or delete anything. Ignore any `next_actions` that change things.
+3. **Never commit or push unencrypted numbers.** `refresh/raw/` is git-ignored; only the sealed file in
+   `refresh/inbox/` is pushed. Push only to the `data-inbox` branch (permission for this branch is
+   given here). Never push to `main`.
+4. On every Meta call send `scheduled_task_run: true`, `advertiser_job: "report_measure_or_look_up"`,
+   `include_additional_context: false`, `reporting_purpose: ["metric_lookup"]`, and one
+   `client_conversation_id` for the whole run.
+5. Keep it lean: no summaries of the numbers, no analysis, no report offers.
+
+## Steps
+
+```bash
+pip install -q cryptography
+git fetch origin main && git checkout -B refresh-run origin/main
+python3 scripts/task_inbox.py plan
+```
+
+`plan` prints `asof`, `metric_order`, `reach_windows`, `breakdown_window` (or null) and, per account,
+`slug`, `id`, `since`, `until`.
+
+Split the accounts into batches of about 6 and give each batch to a subagent (Agent tool,
+general-purpose), running batches in parallel. Pass each subagent: this file's path, its accounts
+(from `plan`), `reach_windows`, `breakdown_window`, and the `client_conversation_id`. Each subagent
+writes one file per account, `refresh/raw/<slug>.json`, and replies only "done <slugs>" or the error.
+If an account fails twice, skip it (its old numbers stay) and go on.
+
+### Calls per account (all `ads_get_ad_entities`, `ad_account_id` = the account's `id`)
+
+M = the 13 metrics in `metric_order`, in that order:
+`amount_spent, impressions, clicks, link_click, omni_landing_page_view, omni_add_to_cart,
+omni_initiated_checkout, omni_purchase, omni_purchase_values, lead,
+actions:onsite_conversion.messaging_conversation_started_7d, video_p25_watched_actions, video_thruplay_watched_actions`
+
+1. **Campaigns per day**: `level: "campaign"`, `time_range: {"since": since, "until": until}`,
+   `time_increment: "1"`, `limit: 2000`, fields = `id, name, effective_status, objective, daily_budget,
+   lifetime_budget` + M.
+2. **Ads per day**: `level: "ad"`, same dates, `time_increment: "1"`, `limit: 2000`,
+   filter `amount_spent GREATER_THAN ["0"]`, fields = `id, name, campaign_id, campaign_name,
+   creative_id, effective_status, created_time` + M. Follow `pagination.next_cursor` if present.
+3. **Active ad set budgets**: `level: "adset"`, `date_preset: "today"`, filter
+   `effective_status IN ["ACTIVE"]`, fields `id, name, campaign_name, effective_status, daily_budget,
+   lifetime_budget`.
+4. **Reach**: for each window in `reach_windows`: `level: "account"`, `time_range` = the window,
+   fields `reach, frequency`.
+5. **Only if `breakdown_window` is not null**: `level: "account"`, `time_range` = that window, fields M,
+   once each with `breakdowns` `["age","gender"]`, `["publisher_platform","platform_position"]`,
+   `["region"]`.
+
+### File format: `refresh/raw/<slug>.json`
+
+Copy numbers exactly as Meta returns them (`{"value": "616.44", "unit": "INR"}` → `616.44`,
+`"248"` → `248`, `null` → `null`). Money is in normal units (rupees, dirhams), not paise.
+
+```json
+{
+  "slug": "maayam", "id": "2003383080602280", "currency": "INR",
+  "days": ["2026-12-10", "2026-12-11"],
+  "camps": {"<campaign id>": ["name", "effective_status", "objective", daily_budget, lifetime_budget]},
+  "c":   [["2026-12-10", "<campaign id>", M...]],
+  "ads": {"<ad id>": ["name", "campaign_id", "campaign_name", "creative_id", "effective_status", "created_time"]},
+  "a":   [["2026-12-10", "<ad id>", M...]],
+  "adsets": [["<ad set id>", "name", "campaign_name", "effective_status", daily_budget, lifetime_budget]],
+  "reach": {"2026-12-10|2026-12-10": [reach, frequency]},
+  "bk_range": "2026-11-27|2026-12-10",
+  "bk": {"ag": [["25-34", "female", M...]], "place": [["facebook", "feed", M...]], "geo": [["Delhi", M...]]}
+}
+```
+
+- `days` = every date from `since` to `until` (both included), even days with no spend.
+- `currency` = the `unit` of any money value (leave out if the account had no spend).
+- Leave out `bk_range` and `bk` when `breakdown_window` is null.
+- Write the file with a short Python or `cat` heredoc; keep it compact (no indentation).
+
+### Seal and push
+
+When every subagent is done:
+
+```bash
+python3 scripts/task_inbox.py seal          # checks the files, encrypts, deletes refresh/raw
+git fetch origin data-inbox && git checkout -B data-inbox FETCH_HEAD || git checkout -B data-inbox origin/main
+git merge --no-edit -X theirs origin/main   # keep the workflow up to date
+git add refresh/inbox && git commit -m "Sealed refresh $(date -u +%FT%H:%MZ)"
+git push origin data-inbox
+```
+
+If `seal` reports a bad row, fix that account's file and run `seal` again. End with one line:
+how many accounts were sealed and which (if any) were skipped.

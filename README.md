@@ -8,23 +8,30 @@ numbers and its own currency.
 
 ## How the numbers get here
 
-`.github/workflows/refresh.yml` runs every morning at 8:45 IST (and on demand from the Actions tab).
-It runs `scripts/fetch_meta.py`, which reads Meta Ads **read-only** and writes `data.json` and `img/`.
+A **Claude scheduled task** pulls the numbers through the Meta Ads connector (read-only), every day at
+8:45 AM India time. It follows [`refresh/TASK.md`](refresh/TASK.md):
 
-**Account rule:** only the accounts in `accounts.json` are read, and the script also checks each one
-against a hard-coded allowlist (`ALLOWED` in `scripts/fetch_meta.py`). Any other account stops the run.
+1. `scripts/task_inbox.py plan` says which dates to pull (yesterday and today; the first run for an
+   account pulls 7 days, and history builds up to 45 days from there).
+2. Claude pulls campaigns, ads, budgets, reach and the age / placement / region tables for each account in
+   `accounts.json` only, and writes them to `refresh/raw/` (never committed).
+3. `scripts/task_inbox.py seal` encrypts them to the public key in `refresh/inbox_key.pub` and pushes the
+   sealed file to the `data-inbox` branch. The task never sees the dashboard password.
+4. The **Merge Claude refresh** Action (`.github/workflows/ingest.yml`) opens the sealed file with a key
+   derived from the `DASH_USER` / `DASH_PASSWORD` secrets, merges it into `data.json`, encrypts it with the
+   dashboard login and saves it on `main`. GitHub Pages then shows the new numbers.
 
-## One-time setup
+**Account rule:** only the accounts in `accounts.json` are read, and both scripts check each one against a
+hard-coded allowlist (`ALLOWED` in `scripts/fetch_meta.py`). Any other account stops the run.
 
-1. **Meta token.** In Meta Business Settings for Per4mance Guru → Users → System users, add a system user
-   (Employee is enough), assign it the ad accounts above with *View performance*, then *Generate new token*
-   for your app with the `ads_read` permission (choose “Never” expiry).
-2. **Add it to this repo.** Settings → Secrets and variables → Actions → New repository secret,
-   name `META_ACCESS_TOKEN`, value = the token.
-3. **First run.** Actions → *Refresh Meta Ads data* → Run workflow. When it finishes, `data.json` holds the numbers.
-4. **Publish.** Settings → Pages → Source: *Deploy from a branch*, branch `main`, folder `/ (root)`.
-   On a free GitHub plan the repo has to be public for Pages; on GitHub Pro it can stay private
-   (the site itself is still open to anyone with the link).
+**Changing how often it runs:** edit the scheduled task in Claude (for example every 4 hours). Runs on the
+same day only re-pull today's numbers and today's reach, so extra runs are lighter than the first one.
+
+**Changing the password** also changes the inbox key. After you change `DASH_PASSWORD`, run
+Actions → *Merge Claude refresh* → Run workflow once so the new public key is published.
+
+The older token-based workflow (`refresh.yml`, `scripts/fetch_meta.py`) is kept for manual runs only, if you
+ever add a `META_ACCESS_TOKEN` secret.
 
 ### Login
 
