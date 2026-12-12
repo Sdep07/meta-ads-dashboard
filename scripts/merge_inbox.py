@@ -56,8 +56,15 @@ def merge_account(snap, d):
     for cid, (name, status, objective, *_b) in camps.items():
         cd["attrs"][cid] = {"name": name, "effective_status": status, "objective": objective}
     rows = [r for r in cd["rows"] if r["date_start"] not in days]
+    # Meta "results" per campaign-day (accounts with results: true): [date, cid, ind, n, value ind, value]
+    res = {(r[0], r[1]): r for r in d.get("r", [])}
     for date, cid, *vals in d.get("c", []):
         row = {"date_start": date, "id": cid, **metrics(vals)}
+        x = res.get((date, cid))
+        if x and x[2]:
+            row["results"] = [x[2], x[3]]
+            if x[4]:
+                row["result_values"] = [x[4], x[5]]
         b = camps.get(cid, [None] * 5)
         if money(b[3]):
             row["daily_budget"] = money(b[3])
@@ -152,6 +159,8 @@ def main():
                 print(f"{f.name}: skipped account {d.get('id')} (not on the allowlist)")
                 continue
             merge_account(snap, d)
+            if "r" in d and d["slug"] not in st.setdefault("results_ok", []):
+                st["results_ok"].append(d["slug"])
             hist[d["slug"]] = max([hist.get(d["slug"], "")] + d["days"])
             if d.get("bk_range"):
                 st["bk_range"] = snap["bk_range"] = d["bk_range"]

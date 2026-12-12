@@ -182,3 +182,9 @@ button.z-asof{font-family:inherit;cursor:pointer;position:relative}
 button.z-asof:hover{background:#d8eedf}
 .z-asof-tip{position:absolute;top:calc(100% + 6px);left:0;z-index:20;background:var(--m-card);color:var(--m-text);border:1px solid var(--m-line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:6px 10px;font-size:12px;font-weight:500;white-space:nowrap}
 .z-asof-tip[hidden]{display:none}
+/* Split view (Berkowits): three group cards side by side */
+.b-grid{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1000px){.b-grid{grid-template-columns:1fr}}
+.b-grp>.z-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.b-tag{font-size:11px;font-weight:600;color:var(--m-blue);background:#e7f0ff;border-radius:4px;padding:1px 7px}
+.b-trend{padding:6px 10px 4px;min-height:170px}

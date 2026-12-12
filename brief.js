@@ -58,14 +58,13 @@
     },
     berkowits: () => {
       const K = 'b_kpi';
-      const roas = val(K, 'p_roas');
       return {
         need: [K],
         out: [
           li('We spent ', num(K, 'all_spend'), ' in total: ', num(K, 'p_spend'), ' on Product, ', num(K, 's_spend'), ' on Service and ', num(K, 'g_spend'), ' on Grow.'),
-          li('Product: ', num(K, 'p_orders'), ' website orders worth ', num(K, 'p_rev'), ' — ROAS ', num(K, 'p_roas'), ', ', roas == null ? 'no sales yet' : roas >= 2 ? 'at or above the 2× target' : 'below the 2× target', ' (', chg(K, 'p_roas'), ').'),
+          li('Product: ', num(K, 'p_orders'), ' website orders worth ', num(K, 'p_rev'), ' — ROAS ', num(K, 'p_roas'), ' (', chg(K, 'p_roas'), ').'),
           li('Service: ', num(K, 's_leads'), ' leads + ', num(K, 's_chats'), ' WhatsApp conversations = ', num(K, 's_contacts'), ' enquiries, at ', num(K, 's_cpcontact'), ' each (', chg(K, 's_cpcontact'), ').'),
-          li('Lead quality: the CRM marked ', num(K, 's_ql'), ' leads as qualified (Prospect), at ', num(K, 's_cpql'), ' per qualified lead.'),
+          li('Lead quality: the CRM marked ', num(K, 's_ql'), ' leads as qualified (CAPI campaigns), at ', num(K, 's_cpql'), ' per qualified lead.'),
           li('Grow: ', num(K, 'g_submits'), ' people completed the AI hair analysis, at ', num(K, 'g_cps'), ' each (', chg(K, 'g_cps'), ').')
         ]
       };
