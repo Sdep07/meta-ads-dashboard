@@ -58,7 +58,6 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-<script src="unlock.js?v=1"></script>
 <script src="shim.js?v=pg1"></script>
 <script>
 {
@@ -66,11 +65,8 @@
   const msg = document.getElementById('z-loading');
   const one = (src) => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src + '?v=pg1'; s.onload = ok; s.onerror = () => bad(new Error(src)); document.body.append(s); });
   fetch('data.json').then((r) => { if (!r.ok) throw new Error('data ' + r.status); return r.json(); }).then(async (snap) => {
-    if (snap.enc) {
-      snap = await unlock(snap);
-      const out = document.createElement('button'); out.type = 'button'; out.className = 'z-dl'; out.textContent = 'Sign out'; out.onclick = () => marsSignOut();
-      const top = document.querySelector('.z-dlwrap'); if (top) top.append(out);
-    }
+    localStorage.removeItem('mars_login'); sessionStorage.removeItem('mars_login'); // forget logins saved by the old sign-in page
+    if (snap.enc) throw new Error('data.json is still encrypted; the next refresh saves it open');
     const sel = document.getElementById('z-acct');
     (snap.meta.groups || []).forEach((g) => {
       const og = document.createElement('optgroup'); og.label = g.label;

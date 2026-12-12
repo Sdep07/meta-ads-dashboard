@@ -2,7 +2,7 @@ name: Merge Claude refresh
 
 # The Claude scheduled task pushes a sealed (encrypted) file to the data-inbox branch.
 # This job opens it with a key derived from the DASH_USER / DASH_PASSWORD secrets, merges it into
-# data.json, encrypts data.json with the dashboard login and saves it on main.
+# data.json and saves it on main (unencrypted while PUBLIC_DATA is "1", otherwise encrypted with the login).
 on:
   push:
     # data-inbox: a new sealed file from Claude. main: these scripts changed, so (re)publish the key.
@@ -41,6 +41,7 @@ jobs:
           DASH_USER: ${{ secrets.DASH_USER }}
           DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
           INBOX_DIR: /tmp/inbox/refresh/inbox
+          PUBLIC_DATA: "1"   # no login page: data.json is saved unencrypted. Remove this line to bring the login back.
         run: python scripts/merge_inbox.py
       - name: Save
         run: |
