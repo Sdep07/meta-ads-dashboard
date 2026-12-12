@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs in the GitHub Action. Opens the sealed files the Claude task pushed to the data-inbox
-branch, merges them into data.json, encrypts data.json again with the dashboard login, and
+branch, merges them into data.json (encrypted with the dashboard login unless PUBLIC_DATA=1), and
 publishes the inbox public key + refresh/STATE.json.
 
 Env: DASH_USER, DASH_PASSWORD (required), INBOX_DIR (folder with the sealed files, optional),
@@ -20,6 +20,13 @@ from task_inbox import M, add, ist_now  # noqa: E402
 ROOT = fm.ROOT
 REF = ROOT / "refresh"
 DAYS = int(os.environ.get("DAYS", "45"))
+# PUBLIC_DATA=1: save data.json unencrypted (no login page). The owner chose this on 2026-12-12.
+# DASH_USER / DASH_PASSWORD are still needed: they derive the key that opens Claude's sealed files.
+PUBLIC = os.environ.get("PUBLIC_DATA") == "1"
+
+
+def save(snap):
+    fm.OUT.write_text(json.dumps(snap, separators=(",", ":")) if PUBLIC else fm.encrypt(snap))
 
 
 def metrics(vals):
@@ -106,9 +113,15 @@ def main():
     inbox = pathlib.Path(os.environ.get("INBOX_DIR", "")) if os.environ.get("INBOX_DIR") else None
     files = sorted(f for f in inbox.glob("*.json") if f.name > st.get("last_inbox", "")) if inbox and inbox.is_dir() else []
     if not files:
-        print("No new inbox files. Published the inbox key only.")
         st["kid"] = kid
-        st_path.write_text(json.dumps(st, indent=1) + "\n")
+        st_path.write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
+        if fm.OUT.exists():
+            cur = json.loads(fm.OUT.read_text())
+            if PUBLIC == ("enc" in cur):  # stored the other way: convert it
+                save(fm.decrypt(cur) if "enc" in cur else cur)
+                print("No new inbox files. Re-saved data.json " + ("unencrypted." if PUBLIC else "encrypted."))
+                return
+        print("No new inbox files. Published the inbox key only.")
         return
 
     cfg = json.loads((ROOT / "accounts.json").read_text())["accounts"]
@@ -155,7 +168,7 @@ def main():
     for a in cfg:
         groups.setdefault(a["group"], []).append({"key": a["slug"], "name": a["name"], "ok": a["slug"] + "_cd" in snap})
     snap["meta"]["groups"] = [{"label": g, "accounts": v} for g, v in groups.items()]
-    fm.OUT.write_text(fm.encrypt(snap))
+    save(snap)
     st.update({"asof": asof, "generated": snap["meta"]["generated"], "history": hist, "kid": kid})
     st_path.write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
     print(f"Saved data.json ({sum(e['ok'] for v in groups.values() for e in v)} of {len(cfg)} accounts have numbers)")
