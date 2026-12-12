@@ -28,7 +28,7 @@ python3 scripts/task_inbox.py plan
 ```
 
 `plan` prints `asof`, `metric_order`, `reach_windows`, `breakdown_window` (or null) and, per account,
-`slug`, `id`, `since`, `until`.
+`slug`, `id`, `since`, `until`, and `results: true` for accounts that need campaign results (Berkowits).
 
 Split the accounts into batches of about 6 and give each batch to a subagent (Agent tool,
 general-purpose), running batches in parallel. Pass each subagent: this file's path, its accounts
@@ -46,6 +46,9 @@ actions:onsite_conversion.messaging_conversation_started_7d, video_p25_watched_a
 1. **Campaigns per day**: `level: "campaign"`, `time_range: {"since": since, "until": until}`,
    `time_increment: "1"`, `limit: 2000`, fields = `id, name, effective_status, objective, daily_budget,
    lifetime_budget` + M.
+   **If the account has `results: true`**, also add the fields `results, result_values` to this call
+   and write them as `r` rows (see the file format). These carry the Product / Service / Grow numbers:
+   orders + sales (ConfmPageView), qualified leads (conversion_lead) and AI hair analyses (ai_ha_goal_submit).
 2. **Ads per day**: `level: "ad"`, same dates, `time_increment: "1"`, `limit: 2000`,
    filter `amount_spent GREATER_THAN ["0"]`, fields = `id, name, campaign_id, campaign_name,
    creative_id, effective_status, created_time` + M. Follow `pagination.next_cursor` if present.
@@ -69,6 +72,7 @@ Copy numbers exactly as Meta returns them (`{"value": "616.44", "unit": "INR"}` 
   "days": ["2026-12-10", "2026-12-11"],
   "camps": {"<campaign id>": ["name", "effective_status", "objective", daily_budget, lifetime_budget]},
   "c":   [["2026-12-10", "<campaign id>", M...]],
+  "r":   [["2026-12-10", "<campaign id>", "<results.indicator>", results_number, "<result_values.indicator>", result_values_number]],
   "ads": {"<ad id>": ["name", "campaign_id", "campaign_name", "creative_id", "effective_status", "created_time"]},
   "a":   [["2026-12-10", "<ad id>", M...]],
   "adsets": [["<ad set id>", "name", "campaign_name", "effective_status", daily_budget, lifetime_budget]],
@@ -78,6 +82,10 @@ Copy numbers exactly as Meta returns them (`{"value": "616.44", "unit": "INR"}` 
 }
 ```
 
+- `r` only for accounts with `results: true`: one row per campaign row. Meta returns e.g.
+  `"results": {"indicator": "conversions:offsite_conversion.fb_pixel_custom.ConfmPageView", "values": [{"value": "7"}]}`
+  → indicator string and `7`; `"value": "Not available"` → `null`; a missing indicator → `null`. Same for `result_values`.
+  Example: `["2026-12-10", "120250116618960733", "conversions:offsite_conversion.fb_pixel_custom.ConfmPageView", 5, "conversion_values:offsite_conversion.fb_pixel_custom.ConfmPageView", 6598]`.
 - `days` = every date from `since` to `until` (both included), even days with no spend.
 - `currency` = the `unit` of any money value (leave out if the account had no spend).
 - Leave out `bk_range` and `bk` when `breakdown_window` is null.

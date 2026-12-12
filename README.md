@@ -4,7 +4,11 @@ The MARS dashboard (client view and marketer view, creative winners, health chec
 budgets, age / placement / region tables) for every ad account in the **Per4mance Guru** Business Manager.
 
 Pick an account from the menu at the top. Every account uses the e-commerce layout with its own
-numbers and its own currency.
+numbers and its own currency, except **Berkowits Product Ad**, which shows a Product / Service / Grow split
+(`berkowits.js`): campaigns are grouped by the `Product(s)`, `Service` or `Grow` part of their name.
+Product = orders and sales from the ConfmPageView pixel event (ROAS), Service = Meta leads, CTWA WhatsApp
+conversations and CRM qualified leads (CAPI campaigns), Grow = AI hair analyses (ai_ha_goal_submit).
+Accounts marked `"results": true` in `accounts.json` also save Meta's per-campaign results in the daily pull.
 
 ## How the numbers get here
 
