@@ -57,11 +57,16 @@ def plan():
     accts = []
     for a in accounts():
         last = hist.get(a["slug"])
-        if not last:
+        res = bool(a.get("results"))
+        if not last or (res and a["slug"] not in st.get("results_ok", [])):
+            # first run, or the first run that saves campaign results: pull the backfill window
             since = add(asof, -(BACKFILL_DAYS - 1))
         else:
             since = max(min(last, y), add(asof, -(MAX_CATCHUP - 1)))
-        accts.append({"slug": a["slug"], "id": a["id"], "name": a["name"], "since": since, "until": asof})
+        e = {"slug": a["slug"], "id": a["id"], "name": a["name"], "since": since, "until": asof}
+        if res:
+            e["results"] = True
+        accts.append(e)
     if st.get("reach_asof") == asof:
         reach = [[asof, asof]]
     else:
@@ -104,6 +109,16 @@ def seal():
             _num_row(r, 2, f.name + " a")
             if r[0] not in days:
                 sys.exit(f"{f.name}: ad row date {r[0]} not in days")
+        for r in d.get("r", []):
+            ok = (isinstance(r, list) and len(r) == 6 and r[0] in days and isinstance(r[1], str)
+                  and all(x is None or isinstance(x, str) for x in (r[2], r[4]))
+                  and all(x is None or isinstance(x, (int, float)) for x in (r[3], r[5])))
+            if not ok:
+                sys.exit(f"{f.name} r: row should be [date, campaign id, indicator, number, value indicator, value], got {r!r:.200}")
+        for r in d.get("cv", []):
+            if not (isinstance(r, list) and len(r) == 4 and r[0] in days and isinstance(r[1], str)
+                    and isinstance(r[2], str) and isinstance(r[3], (int, float))):
+                sys.exit(f"{f.name} cv: row should be [date, campaign id, stage, number], got {r!r:.200}")
         for k, lead in (("ag", 2), ("place", 2), ("geo", 1)):
             for r in (d.get("bk") or {}).get(k, []):
                 _num_row(r, lead, f"{f.name} bk.{k}")

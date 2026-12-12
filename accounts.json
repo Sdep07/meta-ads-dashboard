@@ -1,5 +1,5 @@
 {
-  "_note": "Allowlist of Meta ad accounts in the Per4mance Guru Business Manager. The fetch script refuses any account not listed in scripts/fetch_meta.py ALLOWED as well. slug = the link name (#slug); letters and digits only.",
+  "_note": "Allowlist of Meta ad accounts in the Per4mance Guru Business Manager. The fetch script refuses any account not listed in scripts/fetch_meta.py ALLOWED as well. slug = the link name (#slug); letters and digits only. results: true = the daily pull also saves Meta results per campaign (for the Product / Service / Grow split view).",
   "accounts": [
     {"id": "1160642124343881", "name": "Ad1", "group": "Owned", "slug": "ad1"},
     {"id": "1154935821936481", "name": "Ad2", "group": "Owned", "slug": "ad2"},
@@ -15,7 +15,7 @@
     {"id": "10201164623511130", "name": "Tankhapay", "group": "Clients", "slug": "tankhapay"},
     {"id": "349581285788045", "name": "Hues Studio", "group": "Clients", "slug": "huesstudio"},
     {"id": "2481299142216539", "name": "Astro Chaitanya", "group": "Clients", "slug": "astrochaitanya"},
-    {"id": "10158465412440641", "name": "Berkowits Product Ad", "group": "Clients", "slug": "berkowits"},
+    {"id": "10158465412440641", "name": "Berkowits Product Ad", "group": "Clients", "slug": "berkowits", "results": true},
     {"id": "1599852424863966", "name": "OneVerse", "group": "Clients", "slug": "oneverse"},
     {"id": "574504960814809", "name": "Canco Petroleum", "group": "Clients", "slug": "cancopetroleum"},
     {"id": "1117155942126321", "name": "Conosh Prepaid", "group": "Clients", "slug": "conoshprepaid"},

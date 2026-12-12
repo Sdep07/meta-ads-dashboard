@@ -68,7 +68,9 @@ window.Z = (() => {
 
 // ---------- Client picker and Client / Marketer view ----------
 (function () {
-  // Every account uses the e-commerce layout with its own numbers (menu value = data prefix)
+  // Every account uses the e-commerce layout with its own numbers (menu value = data prefix),
+  // except SPLIT_ACCTS: those show the Product / Service / Grow split (berkowits.js)
+  const SPLIT_ACCTS = new Set(['berkowits']);
   const ACCTS = Array.from(document.querySelectorAll('#z-acct option')).map((o) => o.value);
   const VIEWS = Array.from(new Set(Array.from(document.querySelectorAll('.z-section')).map((s) => s.dataset.view)));
   const wrap = document.querySelector('.z-wrap');
@@ -76,7 +78,7 @@ window.Z = (() => {
   let acct = '', view = VIEWS.includes('client') ? 'client' : VIEWS[0];
   const show = () => {
     document.querySelectorAll('#z-acct').forEach((sel) => { sel.value = acct; });
-    const ec = acct, sec = 'zayma';
+    const ec = acct, sec = SPLIT_ACCTS.has(acct) ? 'split' : 'zayma';
     dash.setParams({ ec });
     if (wrap) { wrap.classList.toggle('z-view-marketer', view === 'marketer'); wrap.dataset.ec = ec; }
     document.querySelectorAll('.z-tab[data-view]').forEach((t) => { const on = t.dataset.view === view; t.classList.toggle('is-on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
