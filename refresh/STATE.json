@@ -1,7 +1,7 @@
 {
  "asof": "2026-12-12",
  "bk_range": "2026-11-28|2026-12-11",
- "generated": "2026-12-12T09:03:11+05:30",
+ "generated": "2026-12-12T14:51:11+05:30",
  "history": {
   "ad1": "2026-12-12",
   "ad2": "2026-12-12",
@@ -32,6 +32,9 @@
   "threesixtylife": "2026-12-12"
  },
  "kid": "02367d2a4c98",
- "last_inbox": "20261212T033243Z.json",
- "reach_asof": "2026-12-12"
+ "last_inbox": "20261212T092040Z.json",
+ "reach_asof": "2026-12-12",
+ "results_ok": [
+  "berkowits"
+ ]
 }
