@@ -115,6 +115,10 @@ def seal():
                   and all(x is None or isinstance(x, (int, float)) for x in (r[3], r[5])))
             if not ok:
                 sys.exit(f"{f.name} r: row should be [date, campaign id, indicator, number, value indicator, value], got {r!r:.200}")
+        for r in d.get("cv", []):
+            if not (isinstance(r, list) and len(r) == 4 and r[0] in days and isinstance(r[1], str)
+                    and isinstance(r[2], str) and isinstance(r[3], (int, float))):
+                sys.exit(f"{f.name} cv: row should be [date, campaign id, stage, number], got {r!r:.200}")
         for k, lead in (("ag", 2), ("place", 2), ("geo", 1)):
             for r in (d.get("bk") or {}).get(k, []):
                 _num_row(r, lead, f"{f.name} bk.{k}")
