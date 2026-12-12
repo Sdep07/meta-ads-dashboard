@@ -5,7 +5,8 @@
 //
 // Each campaign-day row may carry Meta's "results" as [indicator, number] (saved by the daily refresh):
 //   Product -> conversions:offsite_conversion.fb_pixel_custom.ConfmPageView (+ its value = sales)
-//   Service -> conversion_leads:conversion_lead = qualified leads (CRM via CAPI campaigns)
+//   Service -> qualified leads = the CRM's PROSPECT stage, sent back to Meta as a custom conversion
+//              (saved per campaign-day as row.cv = {"PROSPECT": 4, "APPOINTMENT_SCHEDULED": 1, ...})
 //   Grow    -> conversions:offsite_conversion.fb_pixel_custom.ai_ha_goal_submit = AI hair analyses
 (function () {
   const MSG = 'actions:onsite_conversion.messaging_conversation_started_7d';
@@ -17,9 +18,9 @@
     return null;
   };
   const svcType = (name) => (/ctwa/i.test(name) ? 'ctwa' : /capi/i.test(name) ? 'capi' : 'form');
-  const TYPE_NAME = { ctwa: 'WhatsApp (CTWA)', capi: 'Qualified leads (CAPI)', form: 'Lead form' };
+  const TYPE_NAME = { ctwa: 'WhatsApp (CTWA)', capi: 'Lead form (CAPI)', form: 'Lead form' };
   const isOrder = (ind) => /ConfmPageView|purchase/i.test(ind || '');
-  const isQL = (ind) => /conversion_lead/i.test(ind || '');
+  const QL_STAGE = 'PROSPECT';
   const isAI = (ind) => /ai_ha_goal_submit/i.test(ind || '');
 
   const S = () => dash.snap();
@@ -28,7 +29,7 @@
   const rowsIn = (a, b) => { const c = S()[key()]; return c ? c.rows.filter((r) => r.date_start >= a && r.date_start <= b) : []; };
 
   // add up rows into one bag of numbers
-  const bag = () => ({ spend: 0, imp: 0, clicks: 0, lpv: 0, leads: 0, chats: 0, orders: 0, rev: 0, ql: 0, ql_spend: 0, ql_leads: 0, ai: 0,
+  const bag = () => ({ spend: 0, imp: 0, clicks: 0, lpv: 0, leads: 0, chats: 0, orders: 0, rev: 0, ql: 0, ai: 0, cv: {}, has_cv: false,
     ctwa_spend: 0, ctwa_chats: 0, form_spend: 0, form_leads: 0, has_res: false });
   const addRow = (o, r, name) => {
     const n = (k) => Number(r[k]) || 0;
@@ -40,10 +41,14 @@
       o.has_res = true;
       const v = Number(res[1]) || 0;
       if (isOrder(res[0])) o.orders += v;
-      if (isQL(res[0])) { o.ql += v; o.ql_spend += spend; o.ql_leads += n('lead'); }
       if (isAI(res[0])) o.ai += v;
     }
     if (rv && isOrder(rv[0])) o.rev += Number(rv[1]) || 0;
+    if (r.cv) {
+      o.has_cv = true;
+      for (const [k, v] of Object.entries(r.cv)) o.cv[k] = (o.cv[k] || 0) + (Number(v) || 0);
+      o.ql += Number(r.cv[QL_STAGE]) || 0;
+    }
     const t = svcType(name);
     if (t === 'ctwa') { o.ctwa_spend += spend; o.ctwa_chats += n(MSG); } else { o.form_spend += spend; o.form_leads += n('lead'); }
   };
@@ -61,7 +66,7 @@
       p_cpo: div(p.spend, p.orders), p_aov: div(p.rev, p.orders), p_lpv: p.lpv, p_cvr: p.has_res ? div(p.orders * 100, p.lpv) : null, p_ctr: div(p.clicks * 100, p.imp),
       s_spend: s.spend, s_contacts: s.leads + s.ctwa_chats, s_cpcontact: div(s.spend, s.leads + s.ctwa_chats), s_leads: s.leads, s_chats: s.ctwa_chats,
       s_cpl: div(s.form_spend, s.form_leads), s_cpchat: div(s.ctwa_spend, s.ctwa_chats),
-      s_ql: s.has_res ? s.ql : null, s_cpql: div(s.ql_spend, s.ql), s_qlrate: s.has_res ? div(s.ql * 100, s.ql_leads) : null, s_ctr: div(s.clicks * 100, s.imp),
+      s_ql: s.has_cv ? s.ql : null, s_cpql: div(s.form_spend, s.ql), s_qlrate: s.has_cv ? div(s.ql * 100, s.form_leads) : null, s_ctr: div(s.clicks * 100, s.imp),
       g_spend: w.spend, g_submits: w.has_res ? w.ai : null, g_cps: div(w.spend, w.ai), g_ctr: div(w.clicks * 100, w.imp), g_lpview: w.lpv,
       g_rate: w.has_res ? div(w.ai * 100, w.lpv) : null
     };
@@ -94,11 +99,11 @@
     const c = S()[key()] || { attrs: {} };
     return Object.entries(by).filter(([, o]) => o.spend > 0).sort((x, y) => y[1].spend - x[1].spend).map(([id, o]) => {
       const a = c.attrs[id] || {}, t = svcType(a.name);
-      const main = g === 'product' ? o.orders : g === 'grow' ? o.ai : t === 'ctwa' ? o.chats : t === 'capi' ? o.ql : o.leads;
+      const main = g === 'product' ? o.orders : g === 'grow' ? o.ai : t === 'ctwa' ? o.chats : o.leads;
       return {
         id, name: a.name, status: a.effective_status, type: TYPE_NAME[t], spend: round(o.spend, 0),
         orders: o.has_res ? o.orders : null, revenue: o.has_res ? round(o.rev, 0) : null, roas: o.has_res ? round(div(o.rev, o.spend), 2) : null,
-        cpo: round(div(o.spend, o.orders), 0), leads: o.leads, chats: o.chats, ql: o.has_res && t === 'capi' ? o.ql : null,
+        cpo: round(div(o.spend, o.orders), 0), leads: o.leads, chats: o.chats, ql: o.has_cv ? o.ql : null, cpql: round(div(o.spend, o.ql), 0),
         submits: o.has_res ? o.ai : null, lpv: o.lpv, cpr: round(div(o.spend, main), 0),
         ctr: round(div(o.clicks * 100, o.imp), 2), cpm: round(div(o.spend * 1000, o.imp), 0)
       };
@@ -126,6 +131,22 @@
     }
   });
 
+  // CRM stages of Service leads (custom conversions the CRM sends back to Meta)
+  const STAGE_NAME = (k) => k.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()) + (k === QL_STAGE ? ' (qualified)' : '');
+  dash.calc('b_stages', {
+    inputs: [],
+    title: 'Service leads by CRM stage',
+    description: 'Custom conversions from the CRM on Service campaigns, most first. PROSPECT counts as a qualified lead.',
+    fn: () => {
+      const P = dash.params(), o = bag();
+      rowsIn(P.since, P.until).forEach((r) => { const nm = nameOf(r.id); if (group(nm) === 'service') addRow(o, r, nm); });
+      const total = Object.values(o.cv).reduce((t, v) => t + v, 0);
+      return Object.entries(o.cv).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({
+        stage: STAGE_NAME(k), count: v, share: total ? round((v / total) * 100, 1) : null, cost: round(div(o.form_spend, v), 0)
+      }));
+    }
+  });
+
   // ---------- drawings ----------
   const C = Z;
   const COLS = {
@@ -137,7 +158,7 @@
     service: [
       { f: 'name', wide: true, wrap: true }, { f: 'type' }, { f: 'spend', num: true, fmt: (v) => C.inr(v) },
       { f: 'leads', num: true, fmt: (v) => C.num(v) }, { f: 'chats', num: true, fmt: (v) => C.num(v) }, { f: 'ql', num: true, fmt: (v) => C.num(v) },
-      { f: 'cpr', num: true, fmt: (v) => C.inr(v) }
+      { f: 'cpr', num: true, fmt: (v) => C.inr(v) }, { f: 'cpql', num: true, fmt: (v) => C.inr(v) }
     ],
     grow: [
       { f: 'name', wide: true, wrap: true }, { f: 'status', fmt: (v) => C.status(v), cls: (v) => C.stCls(v) },
@@ -150,6 +171,11 @@
     const g = tb.dataset.group, cols = COLS[g].concat(tb.dataset.mode === 'mkt' && g !== 'grow' ? MKT : tb.dataset.mode === 'mkt' ? [MKT[1]] : []);
     C.table(tb, 'b_camp_' + g, cols, 'id');
   });
+
+  dash.draw('b_stages', (tb) => C.table(tb, 'b_stages', [
+    { f: 'stage', wide: true }, { f: 'count', num: true, fmt: (v) => C.num(v) }, { f: 'share', num: true, fmt: (v) => C.pct(v), bar: '#0866ff' },
+    { f: 'cost', num: true, fmt: (v) => C.inr(v) }
+  ], 'stage'));
 
   // note shown until the refresh has saved Meta "results" for these dates
   dash.draw('b_resnote', (el) => {
