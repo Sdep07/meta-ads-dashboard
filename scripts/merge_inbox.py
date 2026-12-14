@@ -9,13 +9,18 @@ Env: DASH_USER, DASH_PASSWORD (required), INBOX_DIR (folder with the sealed file
 import datetime as dt
 import json
 import os
+import io
 import pathlib
+import re
 import sys
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fetch_meta as fm  # noqa: E402  encrypt/decrypt + ALLOWED
 import inbox_crypto  # noqa: E402
-from task_inbox import M, add, ist_now  # noqa: E402
+from task_inbox import ID, IMG, M, PIC_TRIES, add, ist_now  # noqa: E402
 
 ROOT = fm.ROOT
 REF = ROOT / "refresh"
@@ -23,6 +28,89 @@ DAYS = int(os.environ.get("DAYS", "45"))
 # PUBLIC_DATA=1: save data.json unencrypted (no login page). The owner chose this on 2026-12-12.
 # DASH_USER / DASH_PASSWORD are still needed: they derive the key that opens Claude's sealed files.
 PUBLIC = os.environ.get("PUBLIC_DATA") == "1"
+
+
+# ---------- creative pictures ----------
+# Meta's picture links expire after a few days, so each picture is downloaded once, shrunk and kept
+# in img/<creative id>.jpg (served by GitHub Pages next to the dashboard). Pictures of ads that left
+# the kept history are deleted again.
+PIC_SHORT, PIC_LONG, PIC_MAX_BYTES = 480, 960, 20 * 1024 * 1024
+
+
+def _pic_host_ok(url):
+    try:
+        u = urllib.parse.urlparse(url)
+    except ValueError:
+        return False
+    h = (u.hostname or "").lower()
+    return u.scheme == "https" and (h.endswith(".fbcdn.net") or h == "fbcdn.net")
+
+
+def _download_pic(cid, url):
+    from PIL import Image  # installed by the workflow
+    if not _pic_host_ok(url):
+        return False
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (dashboard thumbnail fetch)"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            data = r.read(PIC_MAX_BYTES + 1)
+        if len(data) > PIC_MAX_BYTES:
+            return False
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            bg = Image.new("RGB", im.size, (255, 255, 255))
+            bg.paste(im, mask=im.split()[-1])
+            im = bg
+        else:
+            im = im.convert("RGB")
+        w, h = im.size
+        k = min(1.0, PIC_SHORT / min(w, h), PIC_LONG / max(w, h))
+        if k < 1:
+            im = im.resize((max(1, round(w * k)), max(1, round(h * k))), Image.LANCZOS)
+        IMG.mkdir(exist_ok=True)
+        tmp = IMG / f".{cid}.tmp"
+        im.save(tmp, "JPEG", quality=80, optimize=True, progressive=True)
+        tmp.replace(IMG / f"{cid}.jpg")
+        return True
+    except Exception as e:  # expired link, not an image, network: try again next run with a fresh link
+        print(f"picture {cid}: {type(e).__name__}")
+        return False
+
+
+def fetch_pics(pics, st):
+    """pics: {creative id: link or None}. Saves the new ones; counts failures in STATE pic_fail."""
+    fails = st.setdefault("pic_fail", {})
+    todo = {c: u for c, u in pics.items() if ID.match(c) and not (IMG / f"{c}.jpg").exists()}
+    got = {}
+    want = {c: u for c, u in todo.items() if u}
+    if want:
+        with ThreadPoolExecutor(8) as ex:
+            for c, ok in zip(want, ex.map(lambda kv: _download_pic(*kv), want.items())):
+                got[c] = ok
+    for c in todo:
+        if got.get(c):
+            fails.pop(c, None)
+        else:
+            fails[c] = min(PIC_TRIES, fails.get(c, 0) + 1)
+    n = sum(got.values())
+    if todo:
+        print(f"Pictures: saved {n} new, {len(todo) - n} without a usable picture this run")
+
+
+def sync_thumbs(snap, st):
+    """thumbs = every creative still in the history that has a saved picture; delete the rest."""
+    used = set()
+    for k, v in snap.items():
+        if k.endswith("_ad") and isinstance(v, dict):
+            used.update(str(a.get("creative_id")) for a in v.get("attrs", {}).values() if a.get("creative_id"))
+    if IMG.is_dir():
+        for f in IMG.glob("*.jpg"):
+            if re.fullmatch(r"[0-9]{5,25}", f.stem) and f.stem not in used:
+                f.unlink()
+    snap["thumbs"] = [{"creative_id": c, "url": f"img/{c}.jpg"} for c in sorted(used) if (IMG / f"{c}.jpg").exists()]
+    st["pic_fail"] = {c: n for c, n in st.get("pic_fail", {}).items() if c in used}
 
 
 def save(snap):
@@ -153,6 +241,7 @@ def main():
     snap["meta"].setdefault("cur", {})
 
     hist = st.get("history", {})
+    pics = {}
     for f in files:
         box = json.loads(f.read_text())
         if box.get("kid") != kid:
@@ -166,6 +255,7 @@ def main():
                 print(f"{f.name}: skipped account {d.get('id')} (not on the allowlist)")
                 continue
             merge_account(snap, d)
+            pics.update({str(c): u for c, u in (d.get("pics") or {}).items()})
             if "r" in d and "cv" in d and d["slug"] not in st.setdefault("results_ok", []):
                 st["results_ok"].append(d["slug"])
             hist[d["slug"]] = max([hist.get(d["slug"], "")] + d["days"])
@@ -179,6 +269,8 @@ def main():
     asof = now.date().isoformat()
     since = add(asof, -(DAYS - 1))
     trim(snap, since)
+    fetch_pics(pics, st)
+    sync_thumbs(snap, st)
     snap["meta"].update({"since": since, "asof": asof, "generated": now.isoformat(timespec="seconds")})
     groups = {}
     for a in cfg:

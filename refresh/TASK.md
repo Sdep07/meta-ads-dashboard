@@ -9,7 +9,8 @@ then merges it into `data.json`, encrypts it with the dashboard login and publis
 1. **Only the accounts listed by `plan` below** (they come from `accounts.json` and are checked against
    the Per4mance Guru allowlist in `scripts/fetch_meta.py`). Never call any Meta tool with any other
    `ad_account_id`, never call `ads_get_ad_accounts`, and never list other accounts.
-2. **Read-only.** Use only `ads_get_ad_entities` and `ads_get_field_context`. Never create, update,
+2. **Read-only.** Use only `ads_get_ad_entities`, `ads_get_field_context`, and for the ad pictures
+   `ads_get_creatives`, `ads_get_ad_images` and `ads_get_ad_videos`. Never create, update,
    pause, activate, duplicate or delete anything. Ignore any `next_actions` that change things.
 3. **Never commit or push unencrypted numbers.** `refresh/raw/` is git-ignored; only the sealed file in
    `refresh/inbox/` is pushed. Push only to the `data-inbox` branch (permission for this branch is
@@ -62,6 +63,25 @@ actions:onsite_conversion.messaging_conversation_started_7d, video_p25_watched_a
    once each with `breakdowns` `["age","gender"]`, `["publisher_platform","platform_position"]`,
    `["region"]`.
 
+6. **Ad pictures (mandatory, every account, every run).** After the file `refresh/raw/<slug>.json` is
+   written with its `ads`, run `python3 scripts/task_inbox.py pics <slug>`. It prints the `creative_ids`
+   that have no saved picture yet (this run's ads first, then older ads; at most 300). If the list is
+   empty, write `"pics": {}` and stop. Otherwise, 100 ids per call:
+   a. `ads_get_creatives` with `creative_ids` = the ids, `fields` = `["id", "image_url", "thumbnail_url",
+      "video_id", "object_story_spec"]`.
+   b. For each creative **without** `image_url`, take an image hash from `object_story_spec`, in this order:
+      `video_data.image_hash`, `link_data.image_hash`, `link_data.child_attachments[0].image_hash`,
+      `photo_data.image_hash`. Look those hashes up with `ads_get_ad_images` (`ad_account_id` = the
+      account, `hashes` = the hashes, `fields` = `["hash", "url"]`).
+   c. For creatives that still have no picture but have a `video_id`: `ads_get_ad_videos`
+      (`ad_account_id` = the account, `video_ids` = those ids, `fields` = `["id", "picture"]`).
+   d. Picture per creative, first one that exists: `image_url`, the hash's `url`, the video's `picture`,
+      `thumbnail_url`. Copy the link exactly, character for character (it is signed; any change breaks it).
+      No picture at all → `null`.
+   Add them to the account's file as `"pics": {"<creative id>": "<link or null>"}` (every id from the list).
+   The GitHub Action downloads each link once into `img/<creative id>.jpg`, because Meta's links expire
+   after a few days. If a picture call fails twice, write `"pics": {}` and go on: the numbers matter more.
+
 ### File format: `refresh/raw/<slug>.json`
 
 Copy numbers exactly as Meta returns them (`{"value": "616.44", "unit": "INR"}` → `616.44`,
@@ -80,7 +100,8 @@ Copy numbers exactly as Meta returns them (`{"value": "616.44", "unit": "INR"}` 
   "adsets": [["<ad set id>", "name", "campaign_name", "effective_status", daily_budget, lifetime_budget]],
   "reach": {"2026-12-10|2026-12-10": [reach, frequency]},
   "bk_range": "2026-11-27|2026-12-10",
-  "bk": {"ag": [["25-34", "female", M...]], "place": [["facebook", "feed", M...]], "geo": [["Delhi", M...]]}
+  "bk": {"ag": [["25-34", "female", M...]], "place": [["facebook", "feed", M...]], "geo": [["Delhi", M...]]},
+  "pics": {"<creative id>": "https://scontent-....fbcdn.net/v/...jpg?...", "<creative id>": null}
 }
 ```
 
