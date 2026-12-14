@@ -24,6 +24,14 @@ A **Claude scheduled task** pulls the numbers through the Meta Ads connector (re
 4. The **Merge Claude refresh** Action (`.github/workflows/ingest.yml`) opens the sealed file with a key
    derived from the `DASH_USER` / `DASH_PASSWORD` secrets, merges it into `data.json` and saves it on `main`. GitHub Pages then shows the new numbers.
 
+**Ad pictures (Creative winners cards):** in the same run, for every account, Claude looks up the picture
+of each ad that has none saved yet (`scripts/task_inbox.py pics <slug>`; new ads first, then older ones,
+up to 300 per account per run) and seals the links with the numbers. Meta's picture links expire after a
+few days, so the Action downloads each one once, shrinks it and saves it as `img/<creative id>.jpg`.
+Pictures of ads that drop out of the 45-day history are deleted. A new account added to `accounts.json`
+gets its pictures on its first run with no extra setup. A picture that can't be found is retried on the
+next 2 runs. Note: these pictures are public on the site, even if the login is brought back.
+
 **Account rule:** only the accounts in `accounts.json` are read, and both scripts check each one against a
 hard-coded allowlist (`ALLOWED` in `scripts/fetch_meta.py`). Any other account stops the run.
 

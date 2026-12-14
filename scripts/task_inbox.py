@@ -2,11 +2,13 @@
 """Helper for the Claude scheduled task (see refresh/TASK.md). Needs no passwords.
 
   python3 scripts/task_inbox.py plan   -> prints what to pull this run (JSON)
+  python3 scripts/task_inbox.py pics <slug> -> creative ids of that account that still need a picture
   python3 scripts/task_inbox.py seal   -> checks refresh/raw/*.json, encrypts them into
                                           refresh/inbox/<time>.json, deletes refresh/raw
 """
 import datetime as dt
 import json
+import re
 import pathlib
 import shutil
 import sys
@@ -22,6 +24,10 @@ INBOX = REF / "inbox"
 BACKFILL_DAYS = 7     # first run for an account pulls this many days
 MAX_CATCHUP = 7       # after missed runs, pull at most this many days
 BK_DAYS = 14
+IMG = ROOT / "img"
+MAX_PICS = 300        # creatives to look up per account per run (the first run backfills older ads)
+PIC_TRIES = 3         # stop asking for a creative after this many runs with no usable picture
+ID = re.compile(r"^[0-9]{5,25}$")
 M = ["amount_spent", "impressions", "clicks", "link_click", "omni_landing_page_view", "omni_add_to_cart",
      "omni_initiated_checkout", "omni_purchase", "omni_purchase_values", "lead",
      "actions:onsite_conversion.messaging_conversation_started_7d",
@@ -78,6 +84,37 @@ def plan():
                       "metric_order": M, "accounts": accts}))
 
 
+def pics(slug):
+    """Creative ids of one account that have no saved picture in img/ yet: the ads in this run's
+    refresh/raw/<slug>.json first, then older ads already in data.json (backfill)."""
+    a = next((a for a in accounts() if a["slug"] == slug), None)
+    if not a:
+        sys.exit(f"{slug}: not in accounts.json")
+    ids = []
+    raw = RAW / f"{slug}.json"
+    if raw.exists():
+        ids += [v[3] for v in (json.loads(raw.read_text()).get("ads") or {}).values() if len(v) > 3]
+    snap_p = ROOT / "data.json"
+    if snap_p.exists():
+        snap = json.loads(snap_p.read_text())
+        if "enc" not in snap:  # an encrypted copy (login on) can't be read here: only this run's ads then
+            ad = snap.get(slug + "_ad") or {}
+            spend = {}
+            for r in ad.get("rows", []):
+                spend[r["id"]] = spend.get(r["id"], 0) + (r.get("amount_spent") or 0)
+            attrs = ad.get("attrs", {})
+            ids += [attrs[i].get("creative_id") for i in sorted(attrs, key=lambda i: -spend.get(i, 0))]  # biggest spend first
+    fails = state().get("pic_fail", {})
+    out, seen = [], set()
+    for cid in ids:
+        cid = str(cid or "")
+        if not ID.match(cid) or cid in seen or (IMG / f"{cid}.jpg").exists() or fails.get(cid, 0) >= PIC_TRIES:
+            continue
+        seen.add(cid)
+        out.append(cid)
+    print(json.dumps({"slug": slug, "id": a["id"], "creative_ids": out[:MAX_PICS]}))
+
+
 def _num_row(r, lead, where):
     if not isinstance(r, list) or len(r) != lead + len(M):
         sys.exit(f"{where}: row should have {lead} labels + {len(M)} numbers, got {r!r:.200}")
@@ -122,6 +159,13 @@ def seal():
         for k, lead in (("ag", 2), ("place", 2), ("geo", 1)):
             for r in (d.get("bk") or {}).get(k, []):
                 _num_row(r, lead, f"{f.name} bk.{k}")
+        p = d.get("pics")
+        if p is not None:
+            if not isinstance(p, dict):
+                sys.exit(f"{f.name} pics: should be {{creative id: picture link or null}}")
+            for cid, url in p.items():
+                if not ID.match(str(cid)) or not (url is None or (isinstance(url, str) and url.startswith("https://"))):
+                    sys.exit(f"{f.name} pics: bad entry {cid!r}: {url!r:.120}")
         out.append(d)
     if not out:
         sys.exit("Nothing in refresh/raw to seal.")
@@ -135,4 +179,8 @@ def seal():
 
 
 if __name__ == "__main__":
-    {"plan": plan, "seal": seal}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "pics" and len(sys.argv) > 2:
+        pics(sys.argv[2])
+    else:
+        {"plan": plan, "seal": seal}.get(cmd, lambda: sys.exit(__doc__))()
