@@ -75,7 +75,9 @@ window.dash = (() => {
       inRange(EC() + '_cd', P().tsince, P().until).forEach((r) => { (g[r.date_start] || (g[r.date_start] = [])).push(r); });
       return ans(Object.entries(g).map(([d, list]) => sumRows(EC() + '_cd', list, d)));
     },
-    z_ads: () => ans(byEntity(EC() + '_ad', P().since, P().until, 50)),
+    // Accounts with category filters on Creative winners (creative.js CATS) get every ad that spent, so a
+    // category is not cut short by the top-50 limit; 'All' still shows the top 50 by spend.
+    z_ads: () => ans(byEntity(EC() + '_ad', P().since, P().until, EC() === 'hokipo' ? 0 : 50)),
     z_budg_c: () => ans(S[EC() + '_bc'] || []), z_budg_a: () => ans(S[EC() + '_ba'] || []),
     b_adsets: () => ans(byEntity('b_sd', P().since, P().until)),
     b_adsets_prev: () => ans(byEntity('b_sd', P().psince, P().puntil)),
