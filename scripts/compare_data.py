@@ -23,3 +23,10 @@ print(f"::notice title=pictures::{len(old.get('thumbs', []))} -> {len(new.get('t
 today = new["meta"]["asof"]
 rows_today = sum(1 for k, v in new.items() if k.endswith("_cd") for r in v["rows"] if r["date_start"] == today)
 print(f"::notice title=new data::generated {new['meta'].get('generated')} (was {old['meta'].get('generated')}); campaign rows for {today}: {rows_today}")
+for k, v in new.items():
+    if k.endswith("_ad") and isinstance(v, dict):
+        n = [r for r in v["rows"] if r.get("results")]
+        if n:
+            orders = sum(r["results"][1] or 0 for r in n if "ConfmPageView" in (r["results"][0] or ""))
+            ai = sum(r["results"][1] or 0 for r in n if "ai_ha_goal_submit" in (r["results"][0] or ""))
+            print(f"::notice title=ad results {k}::{len(n)} of {len(v['rows'])} ad rows have results; orders {orders}, AI analyses {ai}")

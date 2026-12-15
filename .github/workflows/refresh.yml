@@ -15,7 +15,7 @@ on:
         default: ""
   push:   # on main: run once when this script changes (e.g. on merge). On Claude branches: test run, never saves
     branches: ["main", "claude/**"]
-    paths: ["scripts/api_refresh.py", ".github/workflows/refresh.yml"]
+    paths: ["scripts/api_refresh.py", "scripts/compare_data.py", ".github/workflows/refresh.yml"]
 
 permissions:
   contents: write
