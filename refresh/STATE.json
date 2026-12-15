@@ -1,7 +1,10 @@
 {
+ "ad_results_ok": [
+  "berkowits"
+ ],
  "asof": "2026-12-15",
  "bk_range": "2026-12-01|2026-12-14",
- "generated": "2026-12-15T11:13:42+05:30",
+ "generated": "2026-12-15T13:19:15+05:30",
  "history": {
   "ad1": "2026-12-15",
   "ad2": "2026-12-15",
@@ -9,10 +12,12 @@
   "ad5aed": "2026-12-15",
   "astrochaitanya": "2026-12-15",
   "berkowits": "2026-12-15",
+  "cancopetroleum": "2026-12-15",
   "conoshprepaid": "2026-12-15",
   "firvt": "2026-12-15",
   "gdgoenka": "2026-12-15",
   "hideandleather": "2026-12-15",
+  "hnl2": "2026-12-15",
   "hnldubai": "2026-12-15",
   "hokipo": "2026-12-15",
   "honestenergy": "2026-12-15",
@@ -29,6 +34,7 @@
   "pgad5": "2026-12-15",
   "pgad5b": "2026-12-15",
   "pgaed": "2026-12-15",
+  "tankhapay": "2026-12-15",
   "threesixtylife": "2026-12-15"
  },
  "kid": "02367d2a4c98",
