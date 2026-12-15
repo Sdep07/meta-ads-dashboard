@@ -136,7 +136,7 @@
   // First match wins: 'sofa mat' and 'recliner' come before the general 'sofa' rule.
   const CATS = {
     hokipo: [
-      ['Sofa mat', /sofa\s*mat|tassel\s*mat/i],
+      ['Sofa mat', /sofa\s*mat|tassel\s*mat|bell?e\s*lace/i],
       ['Recliner cover', /recliner/i],
       ['Sofa throw', /throw|simran/i],
       ['Sofa cover', /sofa|quilted|polka/i],
