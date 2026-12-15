@@ -52,6 +52,7 @@ def check(acct):
 
 
 def _open(url):
+    last = "rate limit / server errors"
     for attempt in range(6):
         try:
             with urllib.request.urlopen(url, timeout=180) as r:
@@ -63,12 +64,14 @@ def _open(url):
             except ValueError:
                 err = {}
             if e.code in (429, 500, 502, 503, 504) or err.get("code") in (1, 2, 4, 17, 32, 613, 80000, 80004):
+                last = f"{e.code} code={err.get('code')} {err.get('message', '')[:120]}"
                 time.sleep(min(240, 15 * 2 ** attempt))
                 continue
             raise RuntimeError(f"Meta API {e.code}: {err.get('message') or body[:300]}") from None
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, TimeoutError) as e:
+            last = e
             time.sleep(10 * (attempt + 1))
-    raise RuntimeError("Meta API kept failing")
+    raise RuntimeError(f"Meta API kept failing ({url.split('?')[0].rsplit('/', 1)[-1]}): {last}")
 
 
 def get(path, params):
@@ -117,7 +120,20 @@ def nums(r):
 
 
 def insights(acct, level, fields, since=None, until=None, daily=True, **extra):
-    p = {"level": level, "fields": fields, "limit": 500, **extra}
+    """Daily pulls over long ranges are split into chunks (ads: 3 days, else 7) so Meta doesn't time out."""
+    if since and daily and since < until:
+        step = 3 if level == "ad" else 7
+        out, a = [], since
+        while a <= until:
+            b = min(until, add(a, step - 1))
+            out += _insights(acct, level, fields, a, b, daily, **extra)
+            a = add(b, 1)
+        return out
+    return _insights(acct, level, fields, since, until, daily, **extra)
+
+
+def _insights(acct, level, fields, since, until, daily, **extra):
+    p = {"level": level, "fields": fields, "limit": 200 if level == "ad" else 500, **extra}
     if since:
         p["time_range"] = {"since": since, "until": until}
     if daily:
