@@ -3,7 +3,7 @@ name: Daily Meta Ads refresh (no Claude credits)
 # Pulls the numbers straight from the Meta Graph API with the META_ACCESS_TOKEN secret, every morning,
 # and merges them into data.json with the same code the Claude refresh uses (scripts/api_refresh.py).
 # Read-only. Only accounts in accounts.json that are also on the hard allowlist in scripts/fetch_meta.py.
-# Pictures: only the top 20 ads by spend per account, and only ones not already saved in img/.
+# Pictures: the top 20 ads by spend per account plus new ads (last 7 days), only ones not already saved in img/.
 on:
   schedule:
     - cron: "45 2 * * *"   # 8:15 AM India time (GitHub may start it a few minutes late)
@@ -13,8 +13,8 @@ on:
         description: "Optional: comma-separated account IDs to refresh (blank = all)"
         required: false
         default: ""
-  push:   # test run on Claude branches: pulls and compares, never saves
-    branches: ["claude/**"]
+  push:   # on main: run once when this script changes (e.g. on merge). On Claude branches: test run, never saves
+    branches: ["main", "claude/**"]
     paths: ["scripts/api_refresh.py", ".github/workflows/refresh.yml"]
 
 permissions:
@@ -27,11 +27,13 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    env:
+      TEST_RUN: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && '1' || '' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          ref: ${{ env.TEST_RUN && github.sha || 'main' }}
       - run: cp data.json /tmp/old.json
       - uses: actions/setup-python@v5
         with:
@@ -44,7 +46,6 @@ jobs:
           DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
           PUBLIC_DATA: "1"   # no login page: data.json is saved unencrypted (same as "Merge Claude refresh")
           ONLY: ${{ github.event.inputs.only }}
-          TEST_RUN: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           # a test run also re-pulls the last 3 full days, to compare them with the saved numbers
           [ -n "$TEST_RUN" ] && export FROM_DATE=$(TZ=Asia/Kolkata date -d '3 days ago' +%F) PIC_TOP=30
@@ -52,7 +53,7 @@ jobs:
       - name: Compare with the saved numbers
         run: python scripts/compare_data.py /tmp/old.json data.json
       - name: Save
-        if: github.event_name != 'push'
+        if: ${{ !env.TEST_RUN }}
         run: |
           git config user.name "dashboard-bot"
           git config user.email "dashboard-bot@users.noreply.github.com"

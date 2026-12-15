@@ -16,8 +16,8 @@ Accounts marked `"results": true` in `accounts.json` also save Meta's per-campai
 (`.github/workflows/refresh.yml`, `scripts/api_refresh.py`) runs every day at about 8:15 AM India time
 with the `META_ACCESS_TOKEN` secret. It calls the Meta Graph API directly (GET only), pulls the same
 numbers the Claude task pulls, and merges them with the same code, so `data.json` looks exactly the same.
-It uses no Claude credits. Pictures: only the top 20 ads by spend per account (last 7 days and the whole
-history), and only ones not already saved in `img/`, so most days it downloads a handful at most.
+It uses no Claude credits. Pictures: the top 20 ads by spend per account (last 7 days and the whole
+history) plus every new ad made in the last 7 days, and only ones not already saved in `img/`, so most days it downloads a handful at most.
 New accounts added to `accounts.json` and to `ALLOWED` in `scripts/fetch_meta.py` are picked up on the next run.
 Run it by hand from Actions → *Daily Meta Ads refresh* → Run workflow (optionally for a few account IDs).
 A push to a `claude/...` branch that changes the script runs a test that re-pulls the last 3 days and

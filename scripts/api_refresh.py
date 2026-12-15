@@ -7,8 +7,8 @@ Rules:
   * Only accounts in accounts.json that are ALSO on the hard allowlist (fetch_meta.ALLOWED). Any other
     account stops the run before a single call. A new account in both lists is picked up automatically.
   * GET requests only. Nothing in Meta Ads is changed.
-  * Pictures: only the top PIC_TOP ads by spend per account (last 7 days and the whole kept history),
-    and only ones not already saved in img/. Saved pictures are reused, so most days fetch none.
+  * Pictures: the top PIC_TOP ads by spend per account (last 7 days and the whole kept history) plus
+    new ads made in the last 7 days, and only ones not already saved in img/. Saved pictures are reused, so most days fetch none.
 
 Env:
   META_ACCESS_TOKEN   required (system-user token with ads_read on the accounts)
@@ -40,6 +40,7 @@ API = "https://graph.facebook.com/" + os.environ.get("META_API_VERSION", "v26.0"
 TOKEN = os.environ.get("META_ACCESS_TOKEN", "").strip()
 ONLY = set(filter(None, os.environ.get("ONLY", "").replace(" ", "").split(",")))
 PIC_TOP = int(os.environ.get("PIC_TOP", "20"))
+PIC_NEW = int(os.environ.get("PIC_NEW", "100"))  # new ads (made in the last 7 days) per account
 # Currencies Meta stores without cents (budgets come back in these units as is). Everything else: /100.
 NO_CENTS = {"CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"}
 BASE = fm.BASE_FIELDS
@@ -231,15 +232,20 @@ def pull(a, plan):
 
 
 def top_creatives(snap, d):
-    """Creative ids of the top PIC_TOP ads by spend (last 7 days, and whole kept history) for one account."""
+    """Creative ids for one account: the top PIC_TOP ads by spend (last 7 days, and whole kept history),
+    plus every new ad (made in the last 7 days, up to PIC_NEW) that spent in this run."""
     slug = d["slug"]
     attrs = dict((snap.get(slug + "_ad") or {}).get("attrs", {}))
     rows = list((snap.get(slug + "_ad") or {}).get("rows", []))
     days = set(d["days"])
     rows = [r for r in rows if r["date_start"] not in days]
     rows += [{"date_start": r[0], "id": r[1], "amount_spent": r[2] or 0} for r in d["a"]]
+    new = []  # ads made in the last 7 days that spent in this run: always get a picture (new creatives)
+    week = add(d["days"][-1], -7)
     for aid, v in d["ads"].items():
         attrs[aid] = {"creative_id": v[3]}
+        if (v[5] or "")[:10] >= week:
+            new.append(aid)
     last7 = add(d["days"][-1], -6)
     tot, recent = {}, {}
     for r in rows:
@@ -247,7 +253,8 @@ def top_creatives(snap, d):
         tot[r["id"]] = tot.get(r["id"], 0) + s
         if r["date_start"] >= last7:
             recent[r["id"]] = recent.get(r["id"], 0) + s
-    pick = sorted(recent, key=lambda i: -recent[i])[:PIC_TOP] + sorted(tot, key=lambda i: -tot[i])[:PIC_TOP]
+    pick = (sorted(recent, key=lambda i: -recent[i])[:PIC_TOP] + sorted(tot, key=lambda i: -tot[i])[:PIC_TOP]
+            + sorted(new, key=lambda i: -recent.get(i, 0))[:PIC_NEW])
     return [str(attrs[i]["creative_id"]) for i in dict.fromkeys(pick) if (attrs.get(i) or {}).get("creative_id")]
 
 
