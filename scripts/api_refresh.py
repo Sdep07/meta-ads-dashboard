@@ -15,6 +15,7 @@ Env:
   META_API_VERSION    optional, default v23.0
   ONLY                optional, comma-separated account IDs to refresh this run
   PIC_TOP             optional, default 20
+  FROM_DATE           optional, YYYY-MM-DD: also re-pull every day from this date
   PUBLIC_DATA         "1" = save data.json unencrypted (the current setting); otherwise DASH_USER /
                       DASH_PASSWORD encrypt it
 """
@@ -284,6 +285,9 @@ def main():
     for x in ONLY:
         check(x)
     plan = make_plan(check_key=False)
+    if os.environ.get("FROM_DATE"):  # re-pull from this date (test runs, or to repair a few days)
+        for a in plan["accounts"]:
+            a["since"] = min(a["since"], os.environ["FROM_DATE"])
     slugs = {a["slug"]: a for a in cfg}
     st = state()
     hist = st.get("history", {})

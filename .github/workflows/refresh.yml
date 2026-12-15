@@ -44,7 +44,11 @@ jobs:
           DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
           PUBLIC_DATA: "1"   # no login page: data.json is saved unencrypted (same as "Merge Claude refresh")
           ONLY: ${{ github.event.inputs.only }}
-        run: python scripts/api_refresh.py
+          TEST_RUN: ${{ github.event_name == 'push' && '1' || '' }}
+        run: |
+          # a test run also re-pulls the last 3 full days, to compare them with the saved numbers
+          [ -n "$TEST_RUN" ] && export FROM_DATE=$(TZ=Asia/Kolkata date -d '3 days ago' +%F)
+          python scripts/api_refresh.py
       - name: Compare with the saved numbers
         run: python scripts/compare_data.py /tmp/old.json data.json
       - name: Save
