@@ -12,7 +12,17 @@ Accounts marked `"results": true` in `accounts.json` also save Meta's per-campai
 
 ## How the numbers get here
 
-A **Claude scheduled task** pulls the numbers through the Meta Ads connector (read-only), every day at
+**Daily refresh without Claude (main route):** the **Daily Meta Ads refresh** Action
+(`.github/workflows/refresh.yml`, `scripts/api_refresh.py`) runs every day at about 8:15 AM India time
+with the `META_ACCESS_TOKEN` secret. It calls the Meta Graph API directly (GET only), pulls the same
+numbers the Claude task pulls, and merges them with the same code, so `data.json` looks exactly the same.
+It uses no Claude credits. Pictures: only the top 20 ads by spend per account (last 7 days and the whole
+history), and only ones not already saved in `img/`, so most days it downloads a handful at most.
+New accounts added to `accounts.json` and to `ALLOWED` in `scripts/fetch_meta.py` are picked up on the next run.
+Run it by hand from Actions → *Daily Meta Ads refresh* → Run workflow (optionally for a few account IDs).
+**Check Meta token** (Actions) tests the token read-only and lists which accounts it can read.
+
+**Claude scheduled task (older route, can be turned off):** a Claude scheduled task pulls the numbers through the Meta Ads connector (read-only), every day at
 8:45 AM India time. It follows [`refresh/TASK.md`](refresh/TASK.md):
 
 1. `scripts/task_inbox.py plan` says which dates to pull (yesterday and today; the first run for an
@@ -41,8 +51,6 @@ same day only re-pull today's numbers and today's reach, so extra runs are light
 **Changing `DASH_PASSWORD`** changes the inbox key. After you change it, run
 Actions → *Merge Claude refresh* → Run workflow once so the new public key is published.
 
-The older token-based workflow (`refresh.yml`, `scripts/fetch_meta.py`) is kept for manual runs only, if you
-ever add a `META_ACCESS_TOKEN` secret.
 
 ### No login
 

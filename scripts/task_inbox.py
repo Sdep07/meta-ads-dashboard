@@ -55,7 +55,8 @@ def state():
     return json.loads(p.read_text()) if p.exists() else {}
 
 
-def plan():
+def make_plan(check_key=True):
+    """What to pull this run: dates per account, reach windows, breakdown window."""
     st = state()
     asof = ist_now().date().isoformat()
     y = add(asof, -1)
@@ -78,10 +79,13 @@ def plan():
     else:
         reach = [[asof, asof], [y, y], [add(y, -6), y], [add(y, -13), y], [y[:8] + "01", y]]
     bk = None if (st.get("bk_range") or "").endswith("|" + y) else [add(y, -(BK_DAYS - 1)), y]
-    if not (REF / "inbox_key.pub").exists():
+    if check_key and not (REF / "inbox_key.pub").exists():
         sys.exit("refresh/inbox_key.pub is missing: run the 'Merge Claude refresh' workflow once first.")
-    print(json.dumps({"asof": asof, "reach_windows": reach, "breakdown_window": bk,
-                      "metric_order": M, "accounts": accts}))
+    return {"asof": asof, "reach_windows": reach, "breakdown_window": bk, "metric_order": M, "accounts": accts}
+
+
+def plan():
+    print(json.dumps(make_plan()))
 
 
 def pics(slug):
