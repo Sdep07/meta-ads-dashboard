@@ -1,0 +1,26 @@
+name: Check Meta token
+
+# Cheap, read-only check that the Meta token secret works. Prints only secret NAMES (never values),
+# account names / access, and which insight fields come back. Only allowlisted accounts are touched.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/token-check.yml", "scripts/token_check.py"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check
+        env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+        run: python scripts/token_check.py
