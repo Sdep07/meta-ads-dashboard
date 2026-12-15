@@ -12,7 +12,7 @@ import urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fetch_meta import ALLOWED  # noqa: E402
 
-API = "https://graph.facebook.com/v23.0"
+API = "https://graph.facebook.com/v26.0"
 secrets = json.loads(os.environ.pop("ALL_SECRETS", "{}") or "{}")
 names = sorted(k for k in secrets if k != "github_token")
 

@@ -12,7 +12,7 @@ Rules:
 
 Env:
   META_ACCESS_TOKEN   required (system-user token with ads_read on the accounts)
-  META_API_VERSION    optional, default v23.0
+  META_API_VERSION    optional, default v26.0
   ONLY                optional, comma-separated account IDs to refresh this run
   PIC_TOP             optional, default 20
   FROM_DATE           optional, YYYY-MM-DD: also re-pull every day from this date
@@ -36,7 +36,7 @@ import merge_inbox as mi  # noqa: E402
 from task_inbox import ID, IMG, M, PIC_TRIES, add, make_plan, state  # noqa: E402
 
 ROOT = fm.ROOT
-API = "https://graph.facebook.com/" + os.environ.get("META_API_VERSION", "v23.0")
+API = "https://graph.facebook.com/" + os.environ.get("META_API_VERSION", "v26.0")
 TOKEN = os.environ.get("META_ACCESS_TOKEN", "").strip()
 ONLY = set(filter(None, os.environ.get("ONLY", "").replace(" ", "").split(",")))
 PIC_TOP = int(os.environ.get("PIC_TOP", "20"))
@@ -86,11 +86,26 @@ def get_all(path, params):
         page = _open(nxt)
 
 
-def by_ids(ids, fields, extra=None):
-    """Look objects up by id, 50 at a time."""
-    out, ids = {}, [i for i in dict.fromkeys(ids) if i and ID.match(str(i))]
-    for i in range(0, len(ids), 50):
-        out.update(get("", dict(extra or {}, ids=",".join(ids[i:i + 50]), fields=fields)))
+def in_account(acct, edge, ids, fields):
+    """Look up campaigns or ads of one account by id ("ids=" lookups are gone from the API since v26)."""
+    check(acct)
+    out, ids = {}, [str(i) for i in dict.fromkeys(ids) if i and ID.match(str(i))]
+    for i in range(0, len(ids), 100):
+        for x in get_all(f"act_{acct}/{edge}", {"fields": "id," + fields, "limit": 500,
+                                                 "filtering": [{"field": "id", "operator": "IN", "value": ids[i:i + 100]}]}):
+            out[x["id"]] = x
+    return out
+
+
+def one_by_one(ids, fields, extra=None):
+    """Single-object lookups (creatives, videos). Used only for the few new pictures per run."""
+    out = {}
+    for i in dict.fromkeys(ids):
+        if i and ID.match(str(i)):
+            try:
+                out[str(i)] = get(str(i), dict(extra or {}, fields=fields))
+            except RuntimeError as e:
+                print(f"  {i}: {e}")
     return out
 
 
@@ -165,7 +180,7 @@ def pull(a, plan):
     # 1. campaigns per day (+ results for accounts that need them)
     extra = ",results,conversions,conversion_values" if a.get("results") else ""
     crows = insights(acct, "campaign", BASE + ",campaign_id,date_start" + extra, since, until)
-    camp_info = by_ids({r["campaign_id"] for r in crows}, "id,name,effective_status,objective,daily_budget,lifetime_budget")
+    camp_info = in_account(acct, "campaigns", {r["campaign_id"] for r in crows}, "name,effective_status,objective,daily_budget,lifetime_budget")
     out["camps"] = {cid: [c.get("name", ""), c.get("effective_status"), c.get("objective"),
                           money(c.get("daily_budget")), money(c.get("lifetime_budget"))] for cid, c in camp_info.items()}
     out["c"] = [[r["date_start"], r["campaign_id"], *nums(r)] for r in crows]
@@ -178,7 +193,7 @@ def pull(a, plan):
     # 2. ads per day (only ads with spend)
     arows = insights(acct, "ad", BASE + ",ad_id,ad_name,campaign_id,campaign_name,date_start", since, until,
                      filtering=[{"field": "spend", "operator": "GREATER_THAN", "value": 0}])
-    ad_info = by_ids({r["ad_id"] for r in arows}, "effective_status,created_time,creative{id}")
+    ad_info = in_account(acct, "ads", {r["ad_id"] for r in arows}, "effective_status,created_time,creative{id}")
     ads = {}
     for r in arows:
         i = ad_info.get(r["ad_id"], {})
@@ -239,7 +254,7 @@ def top_creatives(snap, d):
 def find_pics(acct, cids):
     """{creative id: picture link or None}, same order of preference as the Claude task."""
     check(acct)
-    cr = by_ids(cids, "id,image_url,thumbnail_url,video_id,object_story_spec",
+    cr = one_by_one(cids, "id,image_url,thumbnail_url,video_id,object_story_spec",
                 {"thumbnail_width": 480, "thumbnail_height": 480})
     pics, hashes, vids = {}, {}, {}
     for cid in cids:
@@ -262,7 +277,7 @@ def find_pics(acct, cids):
                 pics[cid] = found[h]
     left = {cid: v for cid, v in vids.items() if cid not in pics}
     if left:
-        vinfo = by_ids(left.values(), "picture")
+        vinfo = one_by_one(left.values(), "picture")
         for cid, v in left.items():
             if (vinfo.get(v) or {}).get("picture"):
                 pics[cid] = vinfo[v]["picture"]

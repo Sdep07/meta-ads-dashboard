@@ -67,5 +67,5 @@ To bring the login back: remove the `PUBLIC_DATA` line in `.github/workflows/ing
 |---|---|---|
 | `DAYS` | 45 | Days of daily history kept |
 | `BK_DAYS` | 14 | Window for age, placement and region tables |
-| `META_API_VERSION` | v23.0 | Graph API version |
+| `META_API_VERSION` | v26.0 | Graph API version |
 | `only` (manual run) | blank | Comma-separated account IDs to refresh; the rest keep their saved numbers |
