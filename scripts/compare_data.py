@@ -5,7 +5,7 @@ import json
 import sys
 
 old, new = (json.load(open(p)) for p in sys.argv[1:3])
-day = sorted({r["date_start"] for k, v in old.items() if k.endswith("_cd") for r in v["rows"]})[-3]
+day = sorted({r["date_start"] for k, v in old.items() if k.endswith("_cd") for r in v["rows"]})[-2]
 keys = ("amount_spent", "impressions", "omni_purchase", "lead")
 lines = []
 for g in new["meta"]["groups"]:
