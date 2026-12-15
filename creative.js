@@ -55,7 +55,7 @@
     const list = (answer && (answer.ad_videos || answer.videos)) || [];
     return { data: list.map((v) => ({ id: String(v.id), picture: v.picture || null })), truncated: false };
   };
-  const ACCTS = ['z'];
+  const ACCTS = ['z', 'b'];
   ACCTS.forEach((p) => {
     dash.loader(p + '_ads', { description: 'Reads Meta Ads’ ad list: spend, clicks, 25% video views, leads, WhatsApp conversations, purchases, the result and when the ad was made, as plain numbers.', fn: adRows });
     dash.loader(p + '_cr', { description: 'Reads the creatives: image link, small thumbnail, the video (or the first video of a placement-asset ad), format and the post it runs as.', fn: crRows });

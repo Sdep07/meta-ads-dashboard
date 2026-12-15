@@ -176,7 +176,15 @@ def merge_account(snap, d):
         ad["attrs"][aid] = {**ad["attrs"].get(aid, {}), "name": name, "campaign_id": cid, "campaign_name": cname,
                             "creative_id": crid, "effective_status": status, "created_time": created}
     rows = [r for r in ad["rows"] if r["date_start"] not in days]
-    rows += [{"date_start": date, "id": aid, **metrics(vals)} for date, aid, *vals in d.get("a", [])]
+    ares = {(r[0], r[1]): r for r in d.get("ar", [])}  # per-ad results (token refresh, results accounts)
+    for date, aid, *vals in d.get("a", []):
+        row = {"date_start": date, "id": aid, **metrics(vals)}
+        x = ares.get((date, aid))
+        if x and x[2]:
+            row["results"] = [x[2], x[3]]
+            if x[4]:
+                row["result_values"] = [x[4], x[5]]
+        rows.append(row)
     ad["rows"] = rows
     reach = snap.setdefault(P + "_reach", {})
     for k, v in (d.get("reach") or {}).items():
@@ -228,6 +236,27 @@ def main():
 
     cfg = json.loads((ROOT / "accounts.json").read_text())["accounts"]
     slugs = {a["slug"]: a for a in cfg}
+    snap = open_snap()
+    hist = st.get("history", {})
+    pics = {}
+    for f in files:
+        box = json.loads(f.read_text())
+        if box.get("kid") != kid:
+            print(f"{f.name}: sealed with an old key (password changed?). Skipped.")
+            st["last_inbox"] = f.name
+            continue
+        bundle = inbox_crypto.open_box(box, priv)
+        for d in bundle["accounts"]:
+            apply_account(snap, st, hist, pics, d, slugs, f.name)
+        st["reach_asof"] = bundle["asof"]
+        st["last_inbox"] = f.name
+        print(f"Merged {f.name}: {len(bundle['accounts'])} accounts")
+    st["kid"] = kid
+    finish(snap, st, hist, pics, cfg)
+
+
+def open_snap():
+    """The saved data.json (opened if encrypted), or an empty one."""
     snap = {}
     if fm.OUT.exists():
         try:
@@ -239,32 +268,27 @@ def main():
         snap = {"meta": {"cur": {}, "groups": []}, "bk": {}, "bk_range": "", "thumbs": [], "pdf": {}, "nopic": []}
     snap.setdefault("bk", {})
     snap["meta"].setdefault("cur", {})
+    return snap
 
-    hist = st.get("history", {})
-    pics = {}
-    for f in files:
-        box = json.loads(f.read_text())
-        if box.get("kid") != kid:
-            print(f"{f.name}: sealed with an old key (password changed?). Skipped.")
-            st["last_inbox"] = f.name
-            continue
-        bundle = inbox_crypto.open_box(box, priv)
-        for d in bundle["accounts"]:
-            a = slugs.get(d.get("slug"))
-            if not a or a["id"] != str(d.get("id")) or a["id"] not in fm.ALLOWED:
-                print(f"{f.name}: skipped account {d.get('id')} (not on the allowlist)")
-                continue
-            merge_account(snap, d)
-            pics.update({str(c): u for c, u in (d.get("pics") or {}).items()})
-            if "r" in d and "cv" in d and d["slug"] not in st.setdefault("results_ok", []):
-                st["results_ok"].append(d["slug"])
-            hist[d["slug"]] = max([hist.get(d["slug"], "")] + d["days"])
-            if d.get("bk_range"):
-                st["bk_range"] = snap["bk_range"] = d["bk_range"]
-        st["reach_asof"] = bundle["asof"]
-        st["last_inbox"] = f.name
-        print(f"Merged {f.name}: {len(bundle['accounts'])} accounts")
 
+def apply_account(snap, st, hist, pics, d, slugs, where=""):
+    """Merge one account's raw file (format in refresh/TASK.md) into the snapshot. Allowlist-checked."""
+    a = slugs.get(d.get("slug"))
+    if not a or a["id"] != str(d.get("id")) or a["id"] not in fm.ALLOWED:
+        print(f"{where}: skipped account {d.get('id')} (not on the allowlist)")
+        return False
+    merge_account(snap, d)
+    pics.update({str(c): u for c, u in (d.get("pics") or {}).items()})
+    if "r" in d and "cv" in d and d["slug"] not in st.setdefault("results_ok", []):
+        st["results_ok"].append(d["slug"])
+    hist[d["slug"]] = max([hist.get(d["slug"], "")] + d["days"])
+    if d.get("bk_range"):
+        st["bk_range"] = snap["bk_range"] = d["bk_range"]
+    return True
+
+
+def finish(snap, st, hist, pics, cfg):
+    """Trim old days, save new pictures, rebuild the account menu, save data.json and STATE.json."""
     now = ist_now()
     asof = now.date().isoformat()
     since = add(asof, -(DAYS - 1))
@@ -277,8 +301,8 @@ def main():
         groups.setdefault(a["group"], []).append({"key": a["slug"], "name": a["name"], "ok": a["slug"] + "_cd" in snap})
     snap["meta"]["groups"] = [{"label": g, "accounts": v} for g, v in groups.items()]
     save(snap)
-    st.update({"asof": asof, "generated": snap["meta"]["generated"], "history": hist, "kid": kid})
-    st_path.write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
+    st.update({"asof": asof, "generated": snap["meta"]["generated"], "history": hist})
+    (REF / "STATE.json").write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
     print(f"Saved data.json ({sum(e['ok'] for v in groups.values() for e in v)} of {len(cfg)} accounts have numbers)")
 
 

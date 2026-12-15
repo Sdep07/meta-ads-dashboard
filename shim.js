@@ -83,7 +83,7 @@ window.dash = (() => {
     b_adsets_prev: () => ans(byEntity('b_sd', P().psince, P().puntil)),
     b_camp: () => ans(byEntity('b_cd', P().since, P().until)),
     b_daily: () => ans(perDay('b_cd', P().tsince, P().until)),
-    b_ads: () => ans(byEntity('b_ad', P().since, P().until, 50)),
+    b_ads: () => ans(byEntity(EC() + '_ad', P().since, P().until, 50)),
     b_budg_c: () => ans(S[EC() + '_bc'] || []), b_budg_a: () => ans(S[EC() + '_ba'] || []),
     sa_camp: () => ans(byEntity('sa_cd', P().since, P().until)),
     st_camp: () => ans(byEntity('st_cd', P().since, P().until)),
@@ -97,7 +97,7 @@ window.dash = (() => {
     sa_budg_c: () => ans(S.sa_bc), sa_budg_a: () => ans(S.sa_ba),
     st_budg_c: () => ans(S.st_bc), st_budg_a: () => ans(S.st_ba)
   };
-  ['z'].forEach((p) => { SRC[p + '_cr'] = () => ({ ad_creatives: [] }); SRC[p + '_vid'] = () => ({ ad_videos: [] }); });
+  ['z', 'b'].forEach((p) => { SRC[p + '_cr'] = () => ({ ad_creatives: [] }); SRC[p + '_vid'] = () => ({ ad_videos: [] }); });
   // Marketer view: ads for the creative table; age/placement/region tables cover a fixed saved window (S.bk_range)
   SRC.ads = () => ans(byEntity(EC() + '_ad', P().since, P().until, 50));
   // Warning: control leakage always looks at the last 7 full days (ending yesterday)
