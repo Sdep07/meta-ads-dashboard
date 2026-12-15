@@ -4,9 +4,6 @@ name: Check Meta token
 # account names / access, and which insight fields come back. Only allowlisted accounts are touched.
 on:
   workflow_dispatch:
-  push:
-    branches: ["claude/**"]
-    paths: [".github/workflows/token-check.yml", "scripts/token_check.py"]
 
 permissions:
   contents: read

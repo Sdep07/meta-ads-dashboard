@@ -20,7 +20,8 @@ It uses no Claude credits. Pictures: only the top 20 ads by spend per account (l
 history), and only ones not already saved in `img/`, so most days it downloads a handful at most.
 New accounts added to `accounts.json` and to `ALLOWED` in `scripts/fetch_meta.py` are picked up on the next run.
 Run it by hand from Actions → *Daily Meta Ads refresh* → Run workflow (optionally for a few account IDs).
-**Check Meta token** (Actions) tests the token read-only and lists which accounts it can read.
+A push to a `claude/...` branch that changes the script runs a test that re-pulls the last 3 days and
+compares them with the saved numbers, without saving anything. **Check Meta token** (Actions) tests the token read-only and lists which accounts it can read.
 
 **Claude scheduled task (older route, can be turned off):** a Claude scheduled task pulls the numbers through the Meta Ads connector (read-only), every day at
 8:45 AM India time. It follows [`refresh/TASK.md`](refresh/TASK.md):
