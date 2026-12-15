@@ -176,7 +176,15 @@ def merge_account(snap, d):
         ad["attrs"][aid] = {**ad["attrs"].get(aid, {}), "name": name, "campaign_id": cid, "campaign_name": cname,
                             "creative_id": crid, "effective_status": status, "created_time": created}
     rows = [r for r in ad["rows"] if r["date_start"] not in days]
-    rows += [{"date_start": date, "id": aid, **metrics(vals)} for date, aid, *vals in d.get("a", [])]
+    ares = {(r[0], r[1]): r for r in d.get("ar", [])}  # per-ad results (token refresh, results accounts)
+    for date, aid, *vals in d.get("a", []):
+        row = {"date_start": date, "id": aid, **metrics(vals)}
+        x = ares.get((date, aid))
+        if x and x[2]:
+            row["results"] = [x[2], x[3]]
+            if x[4]:
+                row["result_values"] = [x[4], x[5]]
+        rows.append(row)
     ad["rows"] = rows
     reach = snap.setdefault(P + "_reach", {})
     for k, v in (d.get("reach") or {}).items():

@@ -192,7 +192,7 @@ def pull(a, plan):
             out["cv"] += cv_rows(r["date_start"], r["campaign_id"], r)
 
     # 2. ads per day (only ads with spend)
-    arows = insights(acct, "ad", BASE + ",ad_id,ad_name,campaign_id,campaign_name,date_start", since, until,
+    arows = insights(acct, "ad", BASE + ",ad_id,ad_name,campaign_id,campaign_name,date_start" + extra, since, until,
                      filtering=[{"field": "spend", "operator": "GREATER_THAN", "value": 0}])
     ad_info = in_account(acct, "ads", {r["ad_id"] for r in arows}, "effective_status,created_time,creative{id}")
     ads = {}
@@ -202,6 +202,8 @@ def pull(a, plan):
                            (i.get("creative") or {}).get("id"), i.get("effective_status"), i.get("created_time")]
     out["ads"] = ads
     out["a"] = [[r["date_start"], r["ad_id"], *nums(r)] for r in arows]
+    if a.get("results"):  # per-ad results, for the split view's Creative winners cards (orders, AI analyses)
+        out["ar"] = [[r["date_start"], r["ad_id"], *results_row(r)] for r in arows]
 
     # 3. active ad set budgets
     sets = get_all(f"act_{acct}/adsets", {"fields": "id,name,campaign{name},effective_status,daily_budget,lifetime_budget",
@@ -312,6 +314,10 @@ def main():
             a["since"] = min(a["since"], os.environ["FROM_DATE"])
     slugs = {a["slug"]: a for a in cfg}
     st = state()
+    # accounts with results: the first run that saves per-ad results re-pulls the whole kept history once
+    for a in plan["accounts"]:
+        if a.get("results") and a["slug"] not in st.get("ad_results_ok", []):
+            a["since"] = min(a["since"], add(plan["asof"], -(mi.DAYS - 1)))
     hist = st.get("history", {})
     snap = mi.open_snap()
     fails = st.get("pic_fail", {})
@@ -333,7 +339,8 @@ def main():
                 d["pics"] = find_pics(a["id"], want)
             except Exception as e:
                 print(f"  pictures failed: {e}")
-        mi.apply_account(snap, st, hist, pics, d, slugs, "api")
+        if mi.apply_account(snap, st, hist, pics, d, slugs, "api") and "ar" in d and d["slug"] not in st.setdefault("ad_results_ok", []):
+            st["ad_results_ok"].append(d["slug"])
         ok += 1
         print(f"{a['name']}: {len(d['c'])} campaign rows, {len(d['a'])} ad rows, {len(want)} new pictures to fetch "
               f"({time.time() - t0:.0f}s)", flush=True)
