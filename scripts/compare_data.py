@@ -20,3 +20,6 @@ print(f"::notice title=compare {day} (spend, impressions, purchases, leads)::" +
 print("\n".join(lines))
 print(f"pictures: {len(old.get('thumbs', []))} -> {len(new.get('thumbs', []))}; bk_range {old.get('bk_range')} -> {new.get('bk_range')}")
 print(f"::notice title=pictures::{len(old.get('thumbs', []))} -> {len(new.get('thumbs', []))}")
+today = new["meta"]["asof"]
+rows_today = sum(1 for k, v in new.items() if k.endswith("_cd") for r in v["rows"] if r["date_start"] == today)
+print(f"::notice title=new data::generated {new['meta'].get('generated')} (was {old['meta'].get('generated')}); campaign rows for {today}: {rows_today}")

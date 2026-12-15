@@ -301,7 +301,7 @@ def main():
         try:
             d = pull(a, plan)
         except Exception as e:  # one bad account should not stop the rest; its old numbers stay
-            print(f"{a['name']} ({a['id']}): failed: {e}", flush=True)
+            print(f"::warning title=refresh::{a['name']} ({a['id']}) skipped, old numbers kept: {e}", flush=True)
             bad.append(a["name"])
             continue
         want = [c for c in top_creatives(snap, d)
