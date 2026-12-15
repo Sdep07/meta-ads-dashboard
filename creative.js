@@ -130,6 +130,34 @@
     });
   };
   const rank = (rows) => rows.sort((x, y) => (y.res || 0) - (x.res || 0) || (x.cpr == null ? 1e12 : x.cpr) - (y.cpr == null ? 1e12 : y.cpr) || (y.spend || 0) - (x.spend || 0)).map((r, i) => ({ ...r, rank: i + 1 }));
+  // ---------- product categories (Hokipo 2 only) ----------
+  // Worked out from the ad name (then the campaign name) each time the page draws, so it needs nothing
+  // extra in data.json and keeps working whichever way the daily refresh saves the numbers.
+  // First match wins: 'sofa mat' and 'recliner' come before the general 'sofa' rule.
+  const CATS = {
+    hokipo: [
+      ['Sofa mat', /sofa\s*mat|tassel\s*mat|bell?e\s*lace/i],
+      ['Recliner cover', /recliner/i],
+      ['Sofa throw', /throw|simran/i],
+      ['Sofa cover', /sofa|quilted|polka/i],
+      ['Table mat', /table\s*mat/i],
+      ['Table cloth', /table\s*cloth/i],
+      ['AC blanket', /a\.?\s*c\.?\s*blanket/i],
+      ['Bedsheet', /bed\s*sheet/i],
+      ['Pegboard', /peg\s*board/i],
+      ['Trivets', /trivet/i],
+      ['Sensor dustbin', /dustbin/i],
+      ['Cushion cover', /cushion/i],
+      ['Homepage', /home\s*page/i],
+      ['All-product catalogue', /catalog/i],
+      ['Meme', /meme/i]
+    ]
+  };
+  const catOf = (rules, a) => {
+    for (const txt of [a.name || '', a.campaign_name || '']) for (const [label, re] of rules) if (re.test(txt)) return label;
+    return 'Other';
+  };
+  const TOP = 50;
   const inr = (x) => dash.cur() + Math.round(x).toLocaleString('en-IN');
   const aed = (x) => 'AED ' + Math.round(x).toLocaleString('en-US');
 
@@ -137,10 +165,11 @@
     inputs: ['z_ads', 'z_cr', 'z_vid', 'thumbs'], title: 'Zayma: creative winners',
     description: 'Top 50 ads by spend in the dates, with their creative. Per ad: purchases, cost per purchase, ROAS, link CTR, hook (25% video views ÷ impressions, videos). Status against the average cost per purchase of these ads: Pause = 2× that spent with no purchase; Testing = under 5% of spend or under 3 days live; Winner = 20%+ cheaper; Watch = 20%+ dearer or no purchase yet; else Steady. Most purchases first.',
     fn: (ads, cr, vid, thumbs) => {
-      const m = maps(cr, vid, thumbs);
-      const rows = ads.map((a) => {
+      const m = maps(cr, vid, thumbs), rules = CATS[dash.params().ec];
+      // ads arrive biggest spend first: top = in the top 50 by spend (what 'All' shows)
+      const rows = ads.map((a, i) => {
         const r = base(a, m), res = a.purchases || 0, rev = a.purchase_value || 0;
-        return { ...r, group: 'all', ctwa: 'no', res, cpr: res ? rd(a.spend / res, 0) : null, cpr_label: 'CPP', roas: a.spend ? rd(rev / a.spend, 2) : null,
+        return { ...r, group: 'all', ctwa: 'no', res, top: i < TOP, cat: rules ? catOf(rules, a) : null, cpr: res ? rd(a.spend / res, 0) : null, cpr_label: 'CPP', roas: a.spend ? rd(rev / a.spend, 2) : null,
           r3a_label: 'Purchases', r3a: res, r3b_label: 'ROAS', r3b: a.spend ? rd(rev / a.spend, 2) : null, r3b_kind: 'x' };
       });
       return rank(judge(rows, 'purchase', inr));
@@ -198,6 +227,7 @@
   const SHARE = 'M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z';
   const mark = (e, src, field, id) => { e.dataset.source = src; e.dataset.field = field; e.dataset.where = 'id=' + id; return e; };
 
+  const catPick = {}; // chosen category per account, kept while the page is open
   dash.draw('cr_grid', (box) => {
     const src = box.dataset.source;
     const d = dash.data(src);
@@ -207,7 +237,30 @@
     if (!d.data.length) { box.replaceChildren(el('p', 'z-empty', 'No ads spent in these dates.')); return; }
     const money = CUR[src] || ((x) => Z.num(x));
     const fmt3 = (kind, x) => (x == null ? '—' : kind === 'x' ? Z.x(x) : kind === 'money' ? money(x) : Z.num(x));
-    box.replaceChildren(...d.data.slice(0, 50).map((r) => {
+    // category chips (only when the rows carry a category, i.e. Hokipo 2)
+    const hasCat = d.data.some((r) => r.cat);
+    const key = src + '|' + (dash.params().ec || '');
+    let rows = d.data.filter((r) => r.top !== false);
+    let bar = null;
+    if (hasCat) {
+      const tot = {};
+      d.data.forEach((r) => { const t = (tot[r.cat] = tot[r.cat] || { n: 0, s: 0 }); t.n++; t.s += r.spend || 0; });
+      const cats = Object.keys(tot).sort((a, b) => (a === 'Other') - (b === 'Other') || tot[b].s - tot[a].s);
+      let pick = catPick[key];
+      if (pick && !tot[pick]) pick = null;
+      if (pick) rows = d.data.filter((r) => r.cat === pick);
+      bar = el('div', 'zc-cats');
+      bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Filter by product category');
+      const chip = (label, val, n) => {
+        const b = el('button', 'zc-chip' + ((pick || null) === val ? ' is-on' : ''));
+        b.type = 'button'; b.setAttribute('aria-pressed', (pick || null) === val ? 'true' : 'false');
+        b.append(document.createTextNode(label), el('span', 'zc-chip-n', String(n)));
+        b.addEventListener('click', () => { catPick[key] = val; dash.draw('cr_grid'); });
+        return b;
+      };
+      bar.append(chip('All', null, d.data.filter((r) => r.top !== false).length), ...cats.map((c) => chip(c, c, tot[c].n)));
+    }
+    const cards = rows.slice(0, 50).map((r) => {
       const card = el('article', 'zc-cr zc-' + r.verdict.toLowerCase());
       // thumbnail
       const th = el('div', 'zc-th');
@@ -248,7 +301,8 @@
       body.append(ft);
       card.append(body);
       return card;
-    }));
+    });
+    box.replaceChildren(...(bar ? [bar] : []), ...cards);
   });
 
   // Share: the phone's share sheet, else copy the ad's link, else open the ad.
