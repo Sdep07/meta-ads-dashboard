@@ -296,14 +296,13 @@ def finish(snap, st, hist, pics, cfg):
     fetch_pics(pics, st)
     sync_thumbs(snap, st)
     snap["meta"].update({"since": since, "asof": asof, "generated": now.isoformat(timespec="seconds")})
-    groups = {}
-    for a in cfg:
-        groups.setdefault(a["group"], []).append({"key": a["slug"], "name": a["name"], "ok": a["slug"] + "_cd" in snap})
-    snap["meta"]["groups"] = [{"label": g, "accounts": v} for g, v in groups.items()]
+    clients = json.loads((ROOT / "accounts.json").read_text()).get("clients")
+    snap["meta"]["groups"] = fm.menu(cfg, lambda slug: slug + "_cd" in snap, clients)
     save(snap)
     st.update({"asof": asof, "generated": snap["meta"]["generated"], "history": hist})
     (REF / "STATE.json").write_text(json.dumps(st, indent=1, sort_keys=True) + "\n")
-    print(f"Saved data.json ({sum(e['ok'] for v in groups.values() for e in v)} of {len(cfg)} accounts have numbers)")
+    ok = sum(a["slug"] + "_cd" in snap for a in cfg)
+    print(f"Saved data.json ({ok} of {len(cfg)} accounts have numbers)")
 
 
 if __name__ == "__main__":

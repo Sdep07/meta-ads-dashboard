@@ -209,3 +209,10 @@ button.z-asof:hover{background:#d8eedf}
 .br-card>.z-kpis{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .br-sub{margin:14px 0 6px;font-size:14px;font-weight:600}
 .br-sub small{font-weight:400;color:var(--m-muted);margin-left:6px}
+/* Sky Sham: two ad accounts side by side */
+.sky-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1000px){.sky-grid{grid-template-columns:1fr}}
+.sky-grid .b-grp>.z-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:600px){.sky-grid .b-grp>.z-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sky-card-sa{border-top:3px solid #0866ff}.sky-card-st{border-top:3px solid #31a24c}
+td.sky-acct{white-space:nowrap;font-weight:600}td.sky-sa{color:#0866ff}td.sky-st{color:#1f7a37}td.sky-total{font-weight:700}

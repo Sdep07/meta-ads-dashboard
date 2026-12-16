@@ -61,6 +61,7 @@ window.dash = (() => {
   const whole = (key, a, b) => [sumRows(key, inRange(key, a, b), a)];
   const monthToDate = (key) => { const m = S.meta.asof.slice(0, 8) + '01'; return [{ amount_spent: inRange(key, m, S.meta.asof).reduce((t, r) => t + (r.amount_spent || 0), 0) }]; };
   const ans = (list) => ({ ad_entities: list });
+  const partsOf = (key) => { for (const g of (S && S.meta && S.meta.groups) || []) for (const a of g.accounts || []) if (a.key === key) return a.parts || []; return []; };
   const P = () => params;
   // e-commerce brands share one layout: z = Zayma, h = Hokipo, w = Whimsy Beauty, m = Maayam (picked by the client menu)
   const EC = () => (params.ec && S[params.ec + '_cd'] ? params.ec : '_none');
@@ -97,7 +98,7 @@ window.dash = (() => {
     sa_budg_c: () => ans(S.sa_bc), sa_budg_a: () => ans(S.sa_ba),
     st_budg_c: () => ans(S.st_bc), st_budg_a: () => ans(S.st_ba)
   };
-  ['z', 'b'].forEach((p) => { SRC[p + '_cr'] = () => ({ ad_creatives: [] }); SRC[p + '_vid'] = () => ({ ad_videos: [] }); });
+  ['z', 'b', 'sa', 'st'].forEach((p) => { SRC[p + '_cr'] = () => ({ ad_creatives: [] }); SRC[p + '_vid'] = () => ({ ad_videos: [] }); });
   // Marketer view: ads for the creative table; age/placement/region tables cover a fixed saved window (S.bk_range)
   SRC.ads = () => ans(byEntity(EC() + '_ad', P().since, P().until, 50));
   // Warning: control leakage always looks at the last 7 full days (ending yesterday)
@@ -164,7 +165,8 @@ window.dash = (() => {
   return {
     load(snap) { S = snap; memo.clear(); ver++; later(); },
     snap: () => S,
-    cur() { const c = S && S.meta && S.meta.cur && S.meta.cur[EC()]; const m = { INR: '₹', USD: '$', EUR: '€', GBP: '£', AED: 'AED ', LKR: 'Rs ', SAR: 'SAR ' }; return c ? (m[c] || c + ' ') : '₹'; },
+    // a client with several ad accounts (menu entry with parts, e.g. Sky Sham) uses its first account's currency
+    cur() { const c = S && S.meta && S.meta.cur && (S.meta.cur[EC()] || S.meta.cur[partsOf(params.ec)[0]]); const m = { INR: '₹', USD: '$', EUR: '€', GBP: '£', AED: 'AED ', LKR: 'Rs ', SAR: 'SAR ' }; return c ? (m[c] || c + ' ') : '₹'; },
     data,
     // a dataset added after the first drawing: forget saved answers so it is worked out
     calc(id, spec) { calcs[id] = spec; ver++; memo.clear(); later(); },

@@ -11,6 +11,11 @@ conversations and CRM qualified leads (CAPI campaigns), Grow = AI hair analyses 
 **Mackly Sri Lanka** also shows a **Brand split** (`brands.js`, set in `BRANDS`): Mackly, Baby Clan and Seda, each with its own
 spend, sales, ROAS, orders, average order value, cost per order and conversion rate (orders ÷ landing page views), plus its campaigns.
 A campaign belongs to a brand when its name contains the brand word, like the campaign filter in Ads Manager; the rest show as Other.
+**Sky Sham** is one client with two ad accounts, Sky Sham (573233711824133) and Sky Tours (1171144215047315), on one page (`sky.js`).
+In `accounts.json` both carry `"client": "sky"`, so the menu shows a single **Sky Sham** entry. Its Client and Marketer dashboards
+show both accounts together (spend, enquiries = leads + WhatsApp conversations, cost per enquiry, budgets, brief, campaigns,
+creative winners) and each account on its own (a card per account, a side-by-side table, an Account column in every table),
+plus a health check and age / placement / region tables for the Marketer view. Their first refresh pulls 45 days (`"backfill": 45`).
 Accounts marked `"results": true` in `accounts.json` also save Meta's per-campaign results in the daily pull.
 
 ## How the numbers get here

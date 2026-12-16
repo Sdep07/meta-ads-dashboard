@@ -13,9 +13,9 @@ on:
         description: "Optional: comma-separated account IDs to refresh (blank = all)"
         required: false
         default: ""
-  push:   # on main: run once when this script changes (e.g. on merge). On Claude branches: test run, never saves
+  push:   # on main: run once when this script or the account list changes (e.g. on merge). On Claude branches: test run, never saves
     branches: ["main", "claude/**"]
-    paths: ["scripts/api_refresh.py", "scripts/compare_data.py", ".github/workflows/refresh.yml"]
+    paths: ["scripts/api_refresh.py", "scripts/compare_data.py", ".github/workflows/refresh.yml", "accounts.json"]
 
 permissions:
   contents: write
