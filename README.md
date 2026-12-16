@@ -8,6 +8,9 @@ numbers and its own currency, except **Berkowits Product Ad**, which shows a Pro
 (`berkowits.js`): campaigns are grouped by the `Product(s)`, `Service` or `Grow` part of their name.
 Product = orders and sales from the ConfmPageView pixel event (ROAS), Service = Meta leads, CTWA WhatsApp
 conversations and CRM qualified leads (CAPI campaigns), Grow = AI hair analyses (ai_ha_goal_submit).
+**Mackly Sri Lanka** also shows a **Brand split** (`brands.js`, set in `BRANDS`): Mackly, Baby Clan and Seda, each with its own
+spend, sales, ROAS, orders, average order value, cost per order and conversion rate (orders ÷ landing page views), plus its campaigns.
+A campaign belongs to a brand when its name contains the brand word, like the campaign filter in Ads Manager; the rest show as Other.
 Accounts marked `"results": true` in `accounts.json` also save Meta's per-campaign results in the daily pull.
 
 ## How the numbers get here
