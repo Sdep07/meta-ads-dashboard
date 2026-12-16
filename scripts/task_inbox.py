@@ -67,7 +67,8 @@ def make_plan(check_key=True):
         res = bool(a.get("results"))
         if not last or (res and a["slug"] not in st.get("results_ok", [])):
             # first run, or the first run that saves campaign results: pull the backfill window
-            since = add(asof, -(BACKFILL_DAYS - 1))
+            # ("backfill": N in accounts.json = a new account's first run pulls N days instead)
+            since = add(asof, -(int(a.get("backfill") or BACKFILL_DAYS) - 1))
         else:
             since = max(min(last, y), add(asof, -(MAX_CATCHUP - 1)))
         e = {"slug": a["slug"], "id": a["id"], "name": a["name"], "since": since, "until": asof}

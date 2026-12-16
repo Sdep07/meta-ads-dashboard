@@ -1,5 +1,6 @@
 {
-  "_note": "Allowlist of Meta ad accounts in the Per4mance Guru Business Manager. The fetch script refuses any account not listed in scripts/fetch_meta.py ALLOWED as well. slug = the link name (#slug); letters and digits only. results: true = the daily pull also saves Meta results per campaign (for the Product / Service / Grow split view).",
+  "_note": "Allowlist of Meta ad accounts in the Per4mance Guru Business Manager. The fetch script refuses any account not listed in scripts/fetch_meta.py ALLOWED as well. slug = the link name (#slug); letters and digits only. results: true = the daily pull also saves Meta results per campaign (for the Product / Service / Grow split view). client = one client with several ad accounts: they show as one menu entry (its name is in clients) with its own combined page (Sky Sham: sky.js); their slugs are then only data names. backfill = days a new account's first refresh pulls (default 7).",
+  "clients": {"sky": "Sky Sham"},
   "accounts": [
     {"id": "1160642124343881", "name": "Ad1", "group": "Owned", "slug": "ad1"},
     {"id": "1154935821936481", "name": "Ad2", "group": "Owned", "slug": "ad2"},
@@ -30,6 +31,8 @@
     {"id": "1297856987484951", "name": "Marble_Lotus", "group": "Clients", "slug": "marblelotus"},
     {"id": "855510214019759", "name": "Honest Energy+", "group": "Clients", "slug": "honestenergy"},
     {"id": "1830924158078124", "name": "Mattress Fitness", "group": "Clients", "slug": "mattressfitness"},
-    {"id": "915106375841231", "name": "Three Sixty Life", "group": "Clients", "slug": "threesixtylife"}
+    {"id": "915106375841231", "name": "Three Sixty Life", "group": "Clients", "slug": "threesixtylife"},
+    {"id": "573233711824133", "name": "Sky Sham", "group": "Clients", "slug": "sa", "client": "sky", "backfill": 45},
+    {"id": "1171144215047315", "name": "Sky Tours", "group": "Clients", "slug": "st", "client": "sky", "backfill": 45}
   ]
 }

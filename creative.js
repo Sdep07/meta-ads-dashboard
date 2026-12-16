@@ -21,7 +21,7 @@
         const rc = first(r.results), rv = first(r.result_values);
         return {
           id: String(r.id), name: r.name == null ? '' : String(r.name), creative_id: r.creative_id == null ? null : String(r.creative_id),
-          campaign_name: r.campaign_name == null ? '' : String(r.campaign_name), status: r.effective_status == null ? null : String(r.effective_status),
+          campaign_name: r.campaign_name == null ? '' : String(r.campaign_name), campaign_id: r.campaign_id == null ? null : String(r.campaign_id), status: r.effective_status == null ? null : String(r.effective_status),
           created: r.created_time == null ? null : String(r.created_time),
           spend: num(r.amount_spent), impressions: num(r.impressions), link_click: num(r.link_click), lead: num(r.lead),
           chats: num(r['actions:onsite_conversion.messaging_conversation_started_7d']),
@@ -55,7 +55,7 @@
     const list = (answer && (answer.ad_videos || answer.videos)) || [];
     return { data: list.map((v) => ({ id: String(v.id), picture: v.picture || null })), truncated: false };
   };
-  const ACCTS = ['z', 'b'];
+  const ACCTS = ['z', 'b', 'sa', 'st'];
   ACCTS.forEach((p) => {
     dash.loader(p + '_ads', { description: 'Reads Meta Ads’ ad list: spend, clicks, 25% video views, leads, WhatsApp conversations, purchases, the result and when the ad was made, as plain numbers.', fn: adRows });
     dash.loader(p + '_cr', { description: 'Reads the creatives: image link, small thumbnail, the video (or the first video of a placement-asset ad), format and the post it runs as.', fn: crRows });
@@ -202,19 +202,25 @@
     }
   });
 
+  // Sky Sham: one client, two ad accounts (sa = Sky Sham, st = Sky Tours). The kind of ad comes from its
+  // campaign (sky.js SKY.typeOf): lead form (Leads objective), WhatsApp (sales / engagement / messages) or other.
+  const aedc = (x) => 'AED ' + Z.num(x, x < 100 ? 2 : 0);
   dash.calc('sky_wins', {
     inputs: ['sa_ads', 'sa_cr', 'sa_vid', 'st_ads', 'st_cr', 'st_vid', 'thumbs'], title: 'Sky Sham: creative winners',
-    description: 'Top 50 ads by spend in each account, with their creative. Enquiries per ad = Meta leads + WhatsApp conversations (in conversation campaigns). Hook = 25% video views ÷ impressions (videos). Status against the average cost per enquiry of the same kind of ad (WhatsApp or lead form) across both accounts: Pause = 2× that spent with none; Testing = under 5% of spend or under 3 days live; Winner = 20%+ cheaper; Watch = 20%+ dearer or none yet; else Steady. Most enquiries first.',
+    description: 'Top 50 ads by spend in each account (Sky Sham and Sky Tours), with their creative. Enquiries per ad = Meta leads + WhatsApp conversations started. Hook = 25% video views ÷ impressions (videos). Status against the average cost per enquiry of the same kind of ad (WhatsApp, lead form or other) across both accounts: Pause = 2× that spent with none; Testing = under 5% of spend or under 3 days live; Winner = 20%+ cheaper; Watch = 20%+ dearer or none yet; else Steady. Most enquiries first.',
     fn: (sa, saCr, saVid, st, stCr, stVid, thumbs) => {
-      const one = (ads, cr, vid, acct) => { const m = maps(cr, vid, thumbs); return ads.map((a) => {
-        const r = base(a, m, acct), conv = /messaging_conversation_started/.test(a.result_ind || '');
-        const c2 = (x) => rd(x, x < 100 ? 2 : 0);
-        const leads = a.lead || 0, chats = conv ? a.chats || 0 : 0, res = leads + chats, cpr = res ? c2(a.spend / res) : null;
-        return conv
-          ? { ...r, group: 'ctwa', ctwa: 'yes', unit: 'enquiry', res, cpr, cpr_label: 'CPL', r3a_label: 'Conversations', r3a: chats, r3b_label: 'Cost / convo', r3b: chats ? c2(a.spend / chats) : null, r3b_kind: 'money' }
-          : { ...r, group: 'form', ctwa: 'no', unit: 'lead', res, cpr, cpr_label: 'CPL', r3a_label: 'Leads', r3a: leads, r3b_label: 'Cost / lead', r3b: cpr, r3b_kind: 'money' };
+      const c2 = (x) => rd(x, x < 100 ? 2 : 0);
+      const one = (ads, cr, vid, p, acct) => { const m = maps(cr, vid, thumbs); return ads.map((a) => {
+        const r = base(a, m, acct), t = window.SKY ? SKY.typeOf(p, a.campaign_id) : 'wa';
+        const leads = a.lead || 0, chats = a.chats || 0, res = leads + chats, cpr = res ? c2(a.spend / res) : null;
+        const common = { ...r, group: t, unit: 'enquiry', res, cpr, cpr_label: 'Cost / enquiry' };
+        return t === 'form'
+          ? { ...common, ctwa: 'no', r3a_label: 'Leads', r3a: leads, r3b_label: 'Cost / lead', r3b: leads ? c2(a.spend / leads) : null, r3b_kind: 'money' }
+          : { ...common, ctwa: t === 'wa' ? 'yes' : 'no', r3a_label: 'WhatsApp chats', r3a: chats, r3b_label: 'Cost / chat', r3b: chats ? c2(a.spend / chats) : null, r3b_kind: 'money' };
       }); };
-      return rank(judge(one(sa, saCr, saVid, 'Sky Sham').concat(one(st, stCr, stVid, 'Sky Tours')), 'enquiry', aed));
+      // awareness / traffic ads are not meant to bring enquiries: no Pause / Watch verdict for them
+      return rank(judge(one(sa, saCr, saVid, 'sa', 'Sky Sham').concat(one(st, stCr, stVid, 'st', 'Sky Tours')), 'enquiry', aedc).map((r) => (r.group !== 'other' ? r
+        : { ...r, verdict: 'Steady', note: 'Awareness / traffic ad: judged on reach and clicks, not enquiries (link CTR ' + Z.pct(r.ctr, 1) + ').' })));
     }
   });
 

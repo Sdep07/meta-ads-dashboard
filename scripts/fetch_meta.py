@@ -36,6 +36,8 @@ ALLOWED = {
     "1144256087593830", "250386897119465", "1151572416206749", "198147135387697",
     "2999205000182683", "1094411512028869", "1470242826914728", "473695534935031",
     "1297856987484951", "855510214019759", "1830924158078124", "915106375841231",
+    # Sky Sham + Sky Tours (one client, two accounts shared into Per4mance Guru; owner confirmed 2026-12-16)
+    "573233711824133", "1171144215047315",
 }
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -60,6 +62,24 @@ ACTIONS = {
     "actions:onsite_conversion.messaging_conversation_started_7d": ["onsite_conversion.messaging_conversation_started_7d"],
 }
 VALUES = {"omni_purchase_values": ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"]}
+
+
+def menu(cfg, has, clients=None):
+    """The client menu (meta.groups). Accounts with "client": "<key>" in accounts.json are one client with
+    several ad accounts: they show as a single entry (key, name from "clients") listing its accounts in "parts"."""
+    clients = clients or {}
+    groups, combo = {}, {}
+    for a in cfg:
+        c = a.get("client")
+        if c:
+            if c not in combo:
+                combo[c] = {"key": c, "name": clients.get(c, c), "ok": False, "parts": []}
+                groups.setdefault(a["group"], []).append(combo[c])
+            combo[c]["parts"].append(a["slug"])
+            combo[c]["ok"] = combo[c]["ok"] or has(a["slug"])
+        else:
+            groups.setdefault(a["group"], []).append({"key": a["slug"], "name": a["name"], "ok": has(a["slug"])})
+    return [{"label": g, "accounts": v} for g, v in groups.items()]
 
 
 def check_allowed(acct_id):
@@ -281,7 +301,8 @@ def main():
         sys.exit("META_ACCESS_TOKEN is not set.")
     if not (USER and PASSWORD) and os.environ.get("ALLOW_PUBLIC") != "1":
         sys.exit("DASH_USER and DASH_PASSWORD secrets are not set, so the numbers would be saved unencrypted. Add them (or set ALLOW_PUBLIC=1 to publish without a login).")
-    cfg = json.loads((ROOT / "accounts.json").read_text())["accounts"]
+    full = json.loads((ROOT / "accounts.json").read_text())
+    cfg = full["accounts"]
     for a in cfg:
         check_allowed(a["id"])  # stop before any call if the list was edited
         if not re.fullmatch(r"[a-z0-9]+", a.get("slug", "")):
@@ -336,7 +357,7 @@ def main():
                 entry["ok"] = False
         groups.setdefault(a["group"], []).append(entry)
     snap["thumbs"] = sorted(thumbs.values(), key=lambda t: t["creative_id"])
-    snap["meta"]["groups"] = [{"label": g, "accounts": v} for g, v in groups.items()]
+    snap["meta"]["groups"] = menu(cfg, lambda slug: slug + "_cd" in snap, full.get("clients"))
     OUT.write_text(encrypt(snap))
     ok = sum(e["ok"] for v in groups.values() for e in v)
     print(f"Saved {ok} of {len(cfg)} accounts to data.json")

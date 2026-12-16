@@ -8,14 +8,14 @@ old, new = (json.load(open(p)) for p in sys.argv[1:3])
 day = sorted({r["date_start"] for k, v in old.items() if k.endswith("_cd") for r in v["rows"]})[-2]
 keys = ("amount_spent", "impressions", "omni_purchase", "lead")
 lines = []
-for g in new["meta"]["groups"]:
-    for a in g["accounts"]:
-        tot = []
-        for s in (old, new):
-            rows = [r for r in (s.get(a["key"] + "_cd") or {}).get("rows", []) if r["date_start"] == day]
-            tot.append([round(sum(r.get(k) or 0 for r in rows), 2) for k in keys])
-        ads = [len((s.get(a["key"] + "_ad") or {}).get("attrs", {})) for s in (old, new)]
-        lines.append(f"{a['key']}: before {tot[0]} after {tot[1]} ads {ads[0]}->{ads[1]}" + ("" if tot[0] == tot[1] else "  <-- differs"))
+# a client with several ad accounts (menu entry with "parts") is compared account by account
+for key in [p for g in new["meta"]["groups"] for a in g["accounts"] for p in (a.get("parts") or [a["key"]])]:
+    tot = []
+    for s in (old, new):
+        rows = [r for r in (s.get(key + "_cd") or {}).get("rows", []) if r["date_start"] == day]
+        tot.append([round(sum(r.get(k) or 0 for r in rows), 2) for k in keys])
+    ads = [len((s.get(key + "_ad") or {}).get("attrs", {})) for s in (old, new)]
+    lines.append(f"{key}: before {tot[0]} after {tot[1]} ads {ads[0]}->{ads[1]}" + ("" if tot[0] == tot[1] else "  <-- differs"))
 print(f"::notice title=compare {day} (spend, impressions, purchases, leads)::" + " %0A".join(lines))
 print("\n".join(lines))
 print(f"pictures: {len(old.get('thumbs', []))} -> {len(new.get('thumbs', []))}; bk_range {old.get('bk_range')} -> {new.get('bk_range')}")
