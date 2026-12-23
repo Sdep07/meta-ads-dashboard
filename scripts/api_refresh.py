@@ -33,7 +33,7 @@ import urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fetch_meta as fm  # noqa: E402  ALLOWED, metrics() mapping
 import merge_inbox as mi  # noqa: E402
-from task_inbox import ID, IMG, M, PIC_TRIES, add, make_plan, state  # noqa: E402
+from task_inbox import BK_DAYS, ID, IMG, M, PIC_TRIES, add, make_plan, state  # noqa: E402
 
 ROOT = fm.ROOT
 API = "https://graph.facebook.com/" + os.environ.get("META_API_VERSION", "v26.0")
@@ -176,6 +176,14 @@ def cv_rows(date, cid, r):
             if n:
                 out.append([date, cid, t.split("offsite_conversion.fb_pixel_custom.", 1)[1], n])
     return out
+
+
+def first_plan(plan):
+    """A new account's first pull gets every reach window and the age / placement / region tables, even when
+    today's refresh already ran for the other accounts (same windows as theirs)."""
+    asof, y = plan["asof"], add(plan["asof"], -1)
+    return dict(plan, reach_windows=[[asof, asof], [y, y], [add(y, -6), y], [add(y, -13), y], [y[:8] + "01", y]],
+                breakdown_window=[add(y, -(BK_DAYS - 1)), y])
 
 
 def pull(a, plan):
@@ -343,7 +351,7 @@ def main():
             continue
         t0 = time.time()
         try:
-            d = pull(a, plan)
+            d = pull(a, plan if a["slug"] in hist else first_plan(plan))
         except Exception as e:  # one bad account should not stop the rest; its old numbers stay
             print(f"::warning title=refresh::{a['name']} ({a['id']}) skipped, old numbers kept: {e}", flush=True)
             bad.append(a["name"])

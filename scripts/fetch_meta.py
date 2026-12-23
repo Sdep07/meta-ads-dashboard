@@ -38,6 +38,8 @@ ALLOWED = {
     "1297856987484951", "855510214019759", "1830924158078124", "915106375841231",
     # Sky Sham + Sky Tours (one client, two accounts shared into Per4mance Guru; owner confirmed 2026-12-16)
     "573233711824133", "1171144215047315",
+    # Zayma Ads 01 (shared into the Per4mance Guru Business Manager; owner confirmed 2026-12-23)
+    "1807439850365319",
 }
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
