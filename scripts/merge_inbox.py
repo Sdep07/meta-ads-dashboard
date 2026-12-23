@@ -287,11 +287,32 @@ def apply_account(snap, st, hist, pics, d, slugs, where=""):
     return True
 
 
+def drop_removed(snap, st, hist, cfg):
+    """Delete the saved numbers of accounts that are no longer in accounts.json (their pictures go in sync_thumbs)."""
+    keep = {a["slug"] for a in cfg}
+
+    def gone(key, kinds):  # slugs have no "_", so "<slug>_<kind>" splits safely
+        slug, _, kind = key.rpartition("_")
+        return kind in kinds and slug not in keep
+
+    for k in [k for k in snap if gone(k, ("cd", "bc", "ba", "ad", "reach"))]:
+        del snap[k]
+    for k in [k for k in snap["bk"] if gone(k, ("ag", "place", "geo"))]:
+        del snap["bk"][k]
+    for d in (snap["meta"]["cur"], hist):
+        for k in [k for k in d if k not in keep]:
+            del d[k]
+    for k in ("results_ok", "ad_results_ok"):
+        if k in st:
+            st[k] = [s for s in st[k] if s in keep]
+
+
 def finish(snap, st, hist, pics, cfg):
-    """Trim old days, save new pictures, rebuild the account menu, save data.json and STATE.json."""
+    """Drop removed accounts, trim old days, save new pictures, rebuild the account menu, save data.json and STATE.json."""
     now = ist_now()
     asof = now.date().isoformat()
     since = add(asof, -(DAYS - 1))
+    drop_removed(snap, st, hist, cfg)
     trim(snap, since)
     fetch_pics(pics, st)
     sync_thumbs(snap, st)

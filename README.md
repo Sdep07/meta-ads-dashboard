@@ -1,14 +1,17 @@
 # MARS for Per4mance Guru: Meta Ads dashboard
 
 The MARS dashboard (client view and marketer view, creative winners, health checks, control leakage,
-budgets, age / placement / region tables) for every ad account in the **Per4mance Guru** Business Manager.
+budgets, age / placement / region tables) for the clients the owner keeps on it: **Berkowits Product Ad**,
+**Sky Sham** (ad accounts Sky Sham and Sky Tours) and **Zayma Ads 01**. All other accounts were removed on 2026-12-23.
+To remove one, delete its line in `accounts.json`: the next refresh stops reading it and deletes its saved numbers and
+pictures. To bring one back, add its line again with `"backfill": 45`.
 
 Pick an account from the menu at the top. Every account uses the e-commerce layout with its own
 numbers and its own currency, except **Berkowits Product Ad**, which shows a Product / Service / Grow split
 (`berkowits.js`): campaigns are grouped by the `Product(s)`, `Service` or `Grow` part of their name.
 Product = orders and sales from the ConfmPageView pixel event (ROAS), Service = Meta leads, CTWA WhatsApp
 conversations and CRM qualified leads (CAPI campaigns), Grow = AI hair analyses (ai_ha_goal_submit).
-**Mackly Sri Lanka** also shows a **Brand split** (`brands.js`, set in `BRANDS`): Mackly, Baby Clan and Seda, each with its own
+**Mackly Sri Lanka** (not on the dashboard now), when added, also shows a **Brand split** (`brands.js`, set in `BRANDS`): Mackly, Baby Clan and Seda, each with its own
 spend, sales, ROAS, orders, average order value, cost per order and conversion rate (orders ÷ landing page views), plus its campaigns.
 A campaign belongs to a brand when its name contains the brand word, like the campaign filter in Ads Manager; the rest show as Other.
 **Sky Sham** is one client with two ad accounts, Sky Sham (573233711824133) and Sky Tours (1171144215047315), on one page (`sky.js`).
