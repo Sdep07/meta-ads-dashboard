@@ -24,7 +24,7 @@ Accounts marked `"results": true` in `accounts.json` also save Meta's per-campai
 ## How the numbers get here
 
 **Daily refresh without Claude (main route):** the **Daily Meta Ads refresh** Action
-(`.github/workflows/refresh.yml`, `scripts/api_refresh.py`) runs every day at about 8:15 AM India time
+(`.github/workflows/refresh.yml`, `scripts/api_refresh.py`) runs twice a day, started at about 8:15 AM and 3:45 PM India time by two Claude scheduled tasks (numbers ready by about 8:30 AM and 4:00 PM),
 with the `META_ACCESS_TOKEN` secret. It calls the Meta Graph API directly (GET only), pulls the same
 numbers the Claude task pulls, and merges them with the same code, so `data.json` looks exactly the same.
 It uses no Claude credits. Pictures: the top 20 ads by spend per account (last 7 days and the whole
