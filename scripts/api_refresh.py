@@ -320,6 +320,17 @@ def find_pics(acct, cids):
     return pics
 
 
+def linked_pics(snap, pics):
+    """Picture links added by hand in refresh/pics.json ({creative id: link}), for ads in accounts the token
+    can't read. Only ads that are in the history and have no saved picture and no link from Meta this run.
+    Links expire after some days; the saved picture stays, so old lines can be removed."""
+    f = ROOT / "refresh" / "pics.json"
+    links = json.loads(f.read_text()) if f.exists() else {}
+    used = {str(a.get("creative_id")) for k, v in snap.items() if k.endswith("_ad") and isinstance(v, dict)
+            for a in v.get("attrs", {}).values()}
+    return {c: u for c, u in links.items() if c in used and not pics.get(c) and not (IMG / f"{c}.jpg").exists()}
+
+
 def main():
     if not TOKEN:
         sys.exit("META_ACCESS_TOKEN is not set.")
@@ -372,6 +383,7 @@ def main():
         sys.exit("No account could be read. Check the token and its access.")
     if not ONLY:
         st["reach_asof"] = plan["asof"]
+    pics.update(linked_pics(snap, pics))
     mi.finish(snap, st, hist, pics, cfg)
     if bad:
         print(f"Skipped (old numbers kept): {', '.join(bad)}")
